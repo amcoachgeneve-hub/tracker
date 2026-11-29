@@ -1358,7 +1358,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "26/11 - Valider ma journée";
+var APP_VERSION = "29/11 - Analyse de fin";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -2678,6 +2678,16 @@ function poidsDernier(allData,avant){
 }
 // ⚖️ Poids de référence : la pesée plausible la plus proche AVANT ce jour,
 // sinon la suivante, sinon le poids du bilan de départ.
+// ⏳ 29/11 · Akli : « mets J+2 quand même ». Reset 14 jours sans rééquilibrage :
+// l'accès reste ouvert 2 jours après la fin, le temps de l'appel et de valider.
+var RESET_GRACE=2;
+function accFinReelle(acc,start){
+  if(!acc||!acc.end)return acc&&acc.end;
+  if(acc.reeq||!start)return acc.end;
+  var d=Math.round((new Date(acc.end+"T12:00:00")-new Date(String(start).slice(0,10)+"T12:00:00"))/864e5)+1;
+  if(d>14)return acc.end;
+  var e=new Date(acc.end+"T12:00:00");e.setDate(e.getDate()+RESET_GRACE);return isoLocal(e);
+}
 function poidsReference(all,idx,start){
   function lire(i){var d=all&&all[i];if(!d||d.poids==null||d.poids==="")return null;var v=parseFloat(String(d.poids).replace(",","."));return (v>=30&&v<=300)?v:null;}
   for(var i=idx-1;i>=0;i--){var v=lire(i);if(v!=null)return v;}
@@ -6249,7 +6259,7 @@ function renderView(){
     return;
   }
   var acc=getAllData()[504];
-  if(acc&&(acc.off||(acc.end&&isoLocal()>acc.end))){
+  if(acc&&(acc.off||(acc.end&&isoLocal()>accFinReelle(acc,start)))){
     var aD=getAllData(),aT=getToday90(start);
     var aPv=[];for(var ai=0;ai<=aT;ai++){if(aD[ai]&&aD[ai].poids)aPv.push(parseFloat(aD[ai].poids));}
     var aDp=aPv.length>=2?Math.round((aPv[aPv.length-1]-aPv[0])*10)/10:null;
@@ -10285,8 +10295,26 @@ function rapportBzHTML(o){
     '<div style="flex:0 0 auto;font-size:26px">'+o.vemo+'</div></div>'+
     '<div class="bz-c" style="border-left:4px solid '+o.vcoul+'"><div style="font-size:14px;font-weight:800;line-height:1.45;color:'+(bon?'#15803D':'#16203A')+'">'+esc(o.verdict)+'</div>'+
       (o.dPoids!=null&&o.kgLab.indexOf("départ")<0?'<div style="font-size:12px;color:#667085;margin-top:5px;font-weight:700">Depuis le départ : '+sg(o.dPoids)+' kg ('+nb(o.pDepart)+' → '+nb(o.pActuel)+' kg)</div>':'')+'</div>';
+  // 🏁 Analyse de fin : tout ce qui a été fait
+  if(o.fin){
+    var Fn=o.fin;
+    function tu(ic,v,lab,sur){return '<div style="background:#F8FAFC;border-radius:14px;padding:11px 6px;text-align:center"><div style="font-size:20px">'+ic+'</div>'+
+      '<div style="font-size:22px;font-weight:900;color:'+C.a+';line-height:1.1;margin-top:3px">'+v+(sur?'<span style="font-size:12px;color:#98A2B3">/'+sur+'</span>':'')+'</div>'+
+      '<div style="font-size:11px;font-weight:800;color:#475467;margin-top:2px">'+lab+'</div></div>';}
+    h+='<div class="bz-c"><div class="bz-t">🏁 Tout ce que tu as fait en '+Fn.jours+' jours</div>'+
+      '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px">'+
+      tu('📅',Fn.remplis,'jours remplis',Fn.jours)+tu('🏃',Fn.sport,'jours de sport',Fn.jours)+tu('🥗',Fn.nutrition,'jours nutrition',Fn.jours)+
+      tu('💧',Fn.hydratation,'jours hydratés',Fn.jours)+tu('😴',Fn.sommeil,'jours sommeil',Fn.jours)+tu('🔥',Fn.serie,'jours de série')+
+      tu('⚖️',Fn.pesees,'pesées')+tu('🧠',Fn.mind,'mindsets écrits')+tu('✅',o.assidu+'%','régularité')+
+      '</div></div>';
+    if(Fn.fiertes&&Fn.fiertes.length){
+      h+='<div class="bz-c"><div class="bz-t">🥇 Ce dont tu as été fier'+(o.theme==="f"?'e':'')+'</div>';
+      Fn.fiertes.forEach(function(t){h+='<div style="font-size:13.5px;font-weight:700;line-height:1.45;padding:7px 10px;margin-top:6px;background:'+C.a+'0F;border-left:3px solid '+C.a+';border-radius:8px">« '+esc(t)+' »</div>';});
+      h+='</div>';
+    }
+  }
   // 🏆 Comparaison
-  if(o.prevAssidu!=null||o.pDelta!=null||o.prevSom!=null){
+  if(!o.fin&&(o.prevAssidu!=null||o.pDelta!=null||o.prevSom!=null)){
     function cell(ic,lab,val,vs,bien){return '<div><div style="font-size:18px">'+ic+'</div><div style="font-size:11px;font-weight:800;color:#667085">'+lab+'</div>'+
       '<div style="font-size:18px;font-weight:900;margin-top:2px">'+val+'</div>'+(vs?'<div style="font-size:11.5px;font-weight:800;color:'+(bien==null?'#667085':bien?ok:ko)+'">'+vs+'</div>':'')+'</div>';}
     h+='<div class="bz-c"><div class="bz-t">🏆 Comparé aux '+o.period+' jours d\'avant</div><div class="bz-g3">'+
@@ -10298,7 +10326,7 @@ function rapportBzHTML(o){
   // 📊 Statistiques clés
   function stat(ic,val,lab,ser,col){return '<div style="background:#fff;border-radius:14px;padding:11px 8px;box-shadow:0 2px 10px rgba(15,23,42,.05)"><div style="width:30px;height:30px;margin:0 auto;border-radius:50%;background:'+col+';color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px">'+ic+'</div>'+
     '<div style="font-size:20px;font-weight:900;color:'+col+';margin-top:5px">'+val+'</div><div style="font-size:11px;font-weight:700;color:#475467">'+lab+'</div>'+bzSpark(ser,col)+'</div>';}
-  h+='<div style="margin:12px 12px 4px;font-size:15px;font-weight:900">Tes statistiques clés</div><div class="bz-g3" style="margin:0 12px 6px">'+
+  if(!o.fin)h+='<div style="margin:12px 12px 4px;font-size:15px;font-weight:900">Tes statistiques clés</div><div class="bz-g3" style="margin:0 12px 6px">'+
     stat('📅',o.assidu+'%','journées remplies',o.serR,C.a)+
     stat('⚖️',kg!=null?sg(kg)+' kg':'—','poids',o.serP,kg!=null&&kg<=0?ok:ko)+
     stat('🌙',o.moySom!=null?nb(o.moySom)+' h':'—','sommeil moyen',o.serS,'#7C3AED')+'</div>';
@@ -10320,7 +10348,7 @@ function rapportBzHTML(o){
     var pr=o.priorite;
     h+='<div class="bz-c" style="background:#FFF7ED;border:1.5px solid #FED7AA"><div style="display:flex;gap:11px;align-items:flex-start">'+
       '<span style="flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:#F97316;color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px">🔥</span>'+
-      '<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:900;color:#C2410C">Ta priorité cette semaine</div>'+
+      '<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:900;color:#C2410C">'+(o.fin?'Pour garder tes résultats':'Ta priorité cette semaine')+'</div>'+
       '<div style="font-size:13.5px;font-weight:700;line-height:1.45;margin-top:3px">'+o.action+'</div>'+
       (pr?'<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><span class="bz-bar" style="background:#FED7AA"><i style="width:'+Math.max(3,pr.pct)+'%;background:#F97316"></i></span><b style="font-size:12.5px;color:#C2410C">'+esc(pr.lab)+' '+pr.pct+'%</b></div>':'')+
       '</div></div></div>';
@@ -10553,7 +10581,7 @@ function openRapportSimple(name,start,period,dataOverride,retour){
     if(__p2)action+=" Ensuite : « "+__p2.lab+" » "+(__p2.id==="sport"&&sportProg?sportProg.objSem+" fois par semaine, comme prévu":"7 jours sur 7")+(__p2.id==="nutrition"&&poidsBloque?" (ton poids a bougé de "+(dPoidsRef>0?"+":"")+String(dPoidsRef).replace(".",",")+" kg)":"")+".";
   }
   else if(assidu<65)action="Remplir ta journée dans l'appli, tous les jours. Même une journée imparfaite compte — c'est le geste qui construit l'habitude.";
-  else if(moySom!=null&&moySom<7)action="Te coucher 30 minutes plus tôt. Ton sommeil est à "+moySom+" h de moyenne : c'est la nuit que le corps transforme.";
+  else if(moySom!=null&&moySom<7)action="Te coucher 30 minutes plus tôt. Ton sommeil est à "+String(moySom).replace(".",",")+" h de moyenne : c'est la nuit que le corps transforme.";
   else if(echec.length)action="Reprendre « "+echec[0].lab+" », et rien d'autre. C'est la case qui casse ta boucle — le reste tient déjà.";
   else if(bas&&bas.pilier&&bas.pct<50)action="Te concentrer sur « "+bas.lab+" ». C'est la seule case qui traîne — le reste est déjà en place.";
   else action="Garder exactement ce rythme. Il n'y a rien à changer, seulement à continuer.";
@@ -10585,9 +10613,33 @@ function openRapportSimple(name,start,period,dataOverride,retour){
   }
   var piliersAff=liste.filter(function(x){return x.pilier;});
   if(!piliersAff.length)piliersAff=liste.slice(0,4);
-  var corps=rapportBzHTML({theme:clientTheme(allData),couleur:clientCouleur(allData),name:name,salut:salut,nbJours:nbJours,period:period,
-    titre:(function(){try{var __b=progBase(start,allData);if(__b<=14&&nbJours>=14)return 'Ton bilan du Reset 14 jours';}catch(e){}return 'Ton bilan après '+nbJours+' jours';})(),
-    kg:(dPeriode!=null?dPeriode:dPoids), kgLab:(dPeriode!=null?'sur ces '+nbJours+' jours':'depuis le départ'), dPoids:dPoids, pDepart:pDepart, pActuel:pActuel,
+  // 🏁 29/11 · Akli : « au lieu de 14 jours, une analyse de fin » : le résumé de
+  // tout ce qu'elle a fait et de ses efforts. Même chose au 42e et au 90e jour.
+  var FIN=null;
+  try{
+    var __pb2=progBase(start,allData),__pl2=progLen(start,allData);
+    if(deb===0&&(period===__pb2||period===__pl2)&&t90>=period-1){
+      var cpt={sport:0,nutrition:0,hydratation:0,sommeil:0},mind=0,fiertes=[];
+      jours.forEach(function(d){var hb=d.habits||{};for(var k in cpt)if(hb[k])cpt[k]++;
+        var m=d.mindset||{};if(m.fier||m.positif||m.negatif)mind++;
+        var f=String(m.fier||"").trim();if(f.length>=4&&!/^[\/.\-\s]+$/.test(f)&&fiertes.map(function(x){return x.toLowerCase();}).indexOf(f.toLowerCase())<0)fiertes.push(f);});
+      FIN={jours:nbJours,remplis:remplis,sport:cpt.sport,nutrition:cpt.nutrition,hydratation:cpt.hydratation,sommeil:cpt.sommeil,
+        pesees:poids.length,mind:mind,serie:bestStreak(allData,fin),fiertes:fiertes.slice(-3),
+        prog:period===14?"Reset 14 jours":period===42?(__pb2<=14?"Reset + rééquilibrage":"Programme 6 semaines"):period===90?"Programme 90 jours":"programme"};
+      salut="Bravo"; vemo="🏁";
+      var bouts=[];
+      if(remplis)bouts.push(remplis+" journée"+(remplis>1?"s":"")+" remplie"+(remplis>1?"s":""));
+      if(cpt.sport)bouts.push(cpt.sport+" jour"+(cpt.sport>1?"s":"")+" de sport");
+      if(cpt.nutrition)bouts.push(cpt.nutrition+" jour"+(cpt.nutrition>1?"s":"")+" de nutrition tenue");
+      verdict="En "+nbJours+" jours, tu as "+(bouts.length?bouts.join(", ").replace(/, ([^,]*)$/," et $1"):"commencé")+
+        (dPoids!=null&&dPoids<0?" : −"+String(-dPoids).replace(".",",")+" kg au total.":".")+
+        " Ce résultat, ce sont tes efforts, jour après jour.";
+      vcoul=(dPoids!=null&&dPoids<0)||assidu>=70?"#2FBF71":"#5B8FC7";
+    }
+  }catch(e){FIN=null;}
+  var corps=rapportBzHTML({fin:FIN,theme:clientTheme(allData),couleur:clientCouleur(allData),name:name,salut:salut,nbJours:nbJours,period:period,
+    titre:(function(){if(FIN)return 'Ton analyse de fin · '+FIN.prog;try{var __b=progBase(start,allData);if(__b<=14&&nbJours>=14)return 'Ton bilan du Reset 14 jours';}catch(e){}return 'Ton bilan après '+nbJours+' jours';})(),
+    kg:(FIN?dPoids:(dPeriode!=null?dPeriode:dPoids)), kgLab:(FIN?'depuis le départ':(dPeriode!=null?'sur ces '+nbJours+' jours':'depuis le départ')), dPoids:dPoids, pDepart:pDepart, pActuel:pActuel,
     verdict:verdict, vcoul:vcoul, vemo:vemo, assidu:assidu, prevAssidu:prevAssidu, moySom:moySom, prevSom:pSomMoy, pDelta:pDelta,
     piliers:piliersAff, faibles:pilFaibles, priorite:priorite, action:action, serP:serP, serS:serS, serR:serR});
   if(retour==="html")return corps;
@@ -10617,13 +10669,25 @@ function openRapportSimple(name,start,period,dataOverride,retour){
     '  sc.onload=function(){bzImages();};sc.onerror=function(){btn.textContent="📲 Envoyer en image";alert("Connexion nécessaire pour créer l\'image.");};'+
     '  document.head.appendChild(sc);return;}'+
     ' btn.textContent="⏳ Création…";'+
-    ' var p=document.querySelector(".p"),bz=p.querySelector(".bz")||p,W=390,S=1080/W,H=Math.floor(1920/S);'+
-    ' var anc=p.style.cssText;p.style.cssText="width:"+W+"px;max-width:none;margin:0";'+
-    ' var top0=bz.getBoundingClientRect().top,cuts=[0];'+
-    ' var kids=[].slice.call(bz.children).map(function(e){var r=e.getBoundingClientRect();return {t:r.top-top0,b:r.bottom-top0};});'+
-    ' var tot=bz.offsetHeight,y=0,PAD=34,FOOT=46,MAXH=H-PAD-FOOT;'+
-    ' while(tot-y>MAXH){var cut=y;for(var i=0;i<kids.length;i++){var fin=kids[i+1]?Math.max(kids[i].b+6,kids[i+1].t):kids[i].b;if(fin<=y+MAXH&&fin>cut)cut=fin;}if(cut<=y)cut=y+MAXH;cuts.push(cut);y=cut;}'+
-    ' cuts.push(tot);'+
+    // 29/11 · Akli : coupe en 3 images avec des vides. On essaie 3 largeurs
+    // (390, 430, 470 px) et on garde la plus grande taille de texte qui donne le
+    // moins d'images. Un titre (bloc < 60 px) reste collé au bloc suivant, et les
+    // coupes sont équilibrées pour que chaque image soit bien remplie.
+    ' var p=document.querySelector(".p"),bz=p.querySelector(".bz")||p,anc=p.style.cssText,PAD=34,FOOT=46;'+
+    ' function plan(W){'+
+    '  p.style.cssText="width:"+W+"px;max-width:none;margin:0";'+
+    '  var S=1080/W,H=Math.floor(1920/S),MAXH=H-PAD-FOOT,top0=bz.getBoundingClientRect().top,cuts=[0],y=0;'+
+    '  var kids=[].slice.call(bz.children).map(function(e){var r=e.getBoundingClientRect();return {t:r.top-top0,b:r.bottom-top0};});'+
+    '  var tot=bz.offsetHeight,C=[];'+
+    '  for(var i=0;i<kids.length-1;i++){if(kids[i].b-kids[i].t<60)continue;C.push(Math.max(kids[i].b+6,kids[i+1].t));}'+
+    '  while(tot-y>MAXH){var k=Math.ceil((tot-y)/MAXH),id=y+(tot-y)/k,cut=-1,best=1e9;'+
+    '   for(var j=0;j<C.length;j++){var c=C[j];if(c>y+40&&c<=y+MAXH&&Math.abs(c-id)<best){best=Math.abs(c-id);cut=c;}}'+
+    '   if(cut<0){for(var j2=0;j2<C.length;j2++){if(C[j2]>y&&C[j2]<=y+MAXH)cut=C[j2];}}'+
+    '   if(cut<=y)cut=y+MAXH;cuts.push(cut);y=cut;}'+
+    '  cuts.push(tot);return {W:W,S:S,cuts:cuts};'+
+    ' }'+
+    ' var P=null;[390,430,470].forEach(function(w){var q=plan(w);if(!P||q.cuts.length<P.cuts.length)P=q;});'+
+    ' plan(P.W);var W=P.W,S=P.S,cuts=P.cuts;'+
     ' html2canvas(bz,{scale:S,backgroundColor:"#F7F8FB",useCORS:true,windowWidth:W}).then(function(cv){'+
     '  p.style.cssText=anc;var files=[],n=cuts.length-1,done=0;'+
     '  for(var k=0;k<n;k++){(function(k){'+
@@ -17595,6 +17659,22 @@ function viewCoachDetail(){
     '<div style="padding:16px 14px 0">';
 
   h+=GMK("apercu");
+  // 🎁 29/11 · fin de Reset 14 jours : le rééquilibrage à offrir, visible ici
+  // (avant : seulement dans l'onglet Programme). Demandé ou pas, Akli peut offrir.
+  try{(function(){
+    var stR=lsGetStr("amcoach_start_"+c.slug)||c.start_date, a5=allData[504]||{};
+    if(progBase(stR,allData)>14||progReeq(allData)||a5.reeqNon)return;
+    var t9=getToday90(stR); if(t9<11)return;
+    var fin=accFinReelle(a5,stR)||"", jf=fin?Math.round((new Date(fin+"T12:00:00")-new Date(isoLocal()+"T12:00:00"))/864e5):null;
+    h+='<div class="card" style="padding:15px 16px;margin-bottom:12px;border:2px solid #1E8A4C;background:#F0FDF4">'+
+      '<div style="font-weight:900;font-size:15px;color:#14532D">🎁 Rééquilibrage 4 semaines</div>'+
+      (a5.reeqDem
+        ?'<div style="font-size:12.5px;font-weight:800;color:#166534;margin-top:5px;line-height:1.5">📲 Demande reçue le '+isoVersFr(a5.reeqDem)+'. Appelle-la, fais le point, puis valide.</div>'
+        :'<div style="font-size:12.5px;color:#14532D;margin-top:5px;line-height:1.5">⏳ Pas encore demandé : elle n\'a pas touché « Débloquer avec mon coach ». Tu peux l\'appeler et l\'offrir directement.</div>')+
+      (jf!=null?'<div style="font-size:12px;font-weight:900;color:'+(jf<=0?'#B91C1C':'#C2410C')+';margin-top:6px">'+(jf<0?'⛔ Accès coupé depuis le '+isoVersFr(fin):jf===0?'⚠️ Son accès se coupe ce soir ('+isoVersFr(fin)+')':'⏳ Son accès se coupe le '+isoVersFr(fin)+' (dans '+jf+' j)')+(fin!==a5.end?' · Reset fini le '+isoVersFr(a5.end)+', +'+RESET_GRACE+' j pour valider':'')+'</div>':'')+
+      '<button id="reeq-offrir" style="width:100%;margin-top:11px;padding:13px 0;border-radius:12px;border:0;background:#1E8A4C;color:#fff;font-weight:900;font-size:14px;font-family:inherit">🎁 Offrir le rééquilibrage 4 semaines</button>'+
+    '</div>';
+  })();}catch(e){}
   try{h+=coachCycleApercuHTML(c,allData);}catch(e){}
   try{h+=coachMontagneHTML(c,allData);}catch(e){}
   try{h+=coachMenuJourHTML(c,allData);}catch(e){}
@@ -17714,7 +17794,7 @@ function viewCoachDetail(){
   // 🔑 Contrôle d'accès
   var acc2=allData[504]||{};
   var isOff=!!acc2.off;
-  var isExpired=acc2.end&&isoLocal()>acc2.end;
+  var isExpired=acc2.end&&isoLocal()>accFinReelle(acc2,lsGetStr("amcoach_start_"+c.slug)||c.start_date);
   var accStatus=isOff?'<span style="color:var(--brand)">⛔ COUPÉ</span>':isExpired?'<span style="color:var(--warn-d)">⏸️ EXPIRÉ ('+frDate(acc2.end)+')</span>':'<span style="color:var(--ok-d)">✅ ACTIF'+(acc2.end?' → '+frDate(acc2.end):' · illimité')+'</span>';
   h+='<div class="card" style="border-left:4px solid '+(isOff||isExpired?"var(--brand)":"var(--ok)")+';padding:13px 15px">'+
     '<div style="font-weight:800;font-size:13px;margin-bottom:10px">🔑 Accès : '+accStatus+'</div>'+
@@ -18039,7 +18119,8 @@ function viewCoachDetail(){
     var per=__bP<=14?(__rq?[7,14,28,42]:[7,14]):(__bP<=42?[7,21,42]:[7,30,60,90]);
     for(var pi=0;pi<per.length;pi++){
       var nn=0;for(var xx=0;xx<per[pi];xx++){if(allData[xx]&&Object.keys(allData[xx]).length>0)nn++;}
-      h+='<button class="cd-rap" data-p="'+per[pi]+'" style="flex:1;padding:10px 2px;border-radius:9px;border:1.5px solid '+(nn?"var(--gold)":"var(--line)")+';background:#fff;color:'+(nn?"#8A6A2F":"#CCC")+';font-weight:900;font-size:11.5px">J'+per[pi]+'</button>';
+      var __fin=(pi===per.length-1)||(__rq&&per[pi]===14);
+      h+='<button class="cd-rap" data-p="'+per[pi]+'" style="flex:1;padding:10px 2px;border-radius:9px;border:1.5px solid '+(nn?"var(--gold)":"var(--line)")+';background:#fff;color:'+(nn?"#8A6A2F":"#CCC")+';font-weight:900;font-size:11.5px">'+(__fin?(__rq&&per[pi]===14?'🏁 Fin Reset':'🏁 Fin'):'J'+per[pi])+'</button>';
     }
     h+='</div>'+
       '<button id="cd-wa" style="width:100%;padding:12px 0;border-radius:10px;border:none;background:#25D366;color:#fff;font-weight:900;font-size:13px">💬 Envoyer le résumé sur WhatsApp</button>'+

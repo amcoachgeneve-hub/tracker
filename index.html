@@ -803,6 +803,8 @@
 .app.sport-mode .p3-sea-x,.app.sport-mode .prg-carte-s{color:#98a4b7!important}
 .app.sport-mode .spt-time,.app.sport-mode .spt-chrono-t{color:#f7f9ff!important}
 .app.sport-mode .spt-tours,.app.sport-mode .spt-total{color:#cfd6e4}
+/* 30/11 : la ligne sous le cercle (« Tour 3/8 », « Bip 4 ») était foncée sur fond foncé. */
+.app.sport-mode #spt-tour{color:#E5EAF3!important}
 .app.sport-mode .spt-sub{color:#8d98aa}
 .app.sport-mode .sea-sum-t,.app.sport-mode .sea-sum-n{color:#f7f9ff}
 .app.sport-mode .prg-chip{background:#182131;color:#cfd6e4;border-color:rgba(255,255,255,.12)}
@@ -1358,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "29/11 - Analyse de fin";
+var APP_VERSION = "30/11 - Recommencer la séance";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -11247,7 +11249,11 @@ function sptPosition(run) {
 // ─── Démarrage / pause / arrêt ───
 function sptDemarrer(plan, type) {
   sptArreter(true);
-  SPT.run = { plan: plan, type: type, t0: Date.now(), pause: null, total: sptTotal(plan) };
+  SPT.run = { plan: plan, type: type, t0: Date.now(), pause: null, total: sptTotal(plan), marche: !!SPT.prochainMarche };
+  // 30/11 · Akli : « Recommencer » relançait les réglages du minuteur (7:40) au
+  // lieu de la séance qu'on venait de faire (5:00). On garde la dernière.
+  SPT.dernier = { plan: plan, type: type, marche: !!SPT.prochainMarche };
+  SPT.prochainMarche = false;
   lsSet("amcoach_sptrun_" + CLIENT, SPT.run);
   sptModeAuto(document.visibilityState !== "visible");
   sptProgrammer(plan, 0);
@@ -11341,7 +11347,7 @@ function sptAfficher() {
     tr.textContent = bips
       ? "🔔 Bip toutes les " + c0.cycle + " s"
       : c0.tours + " tours" + (c0.series > 1 ? " × " + c0.series + " séries" : "");
-    tt.textContent = (bips ? "Méthode express — " : "Séance de ") + sptFmt(sptTotal(p0));
+    tt.textContent = SPT.dernier ? "Séance de " + sptFmt(sptTotal(SPT.dernier.plan)) : (bips ? "Méthode express — " : "Séance de ") + sptFmt(sptTotal(p0));
     peindre("var(--b2)", 0);
     if (go) { go.textContent = "▶ DÉMARRER"; go.className = "spt-go"; }
     barre(false);
@@ -11351,7 +11357,10 @@ function sptAfficher() {
   if (p.fini) {
     min.textContent = "0:00";
     ph.textContent = "TERMINÉ 💪"; ph.setAttribute("fill", "#12C98A");
-    tt.textContent = "Séance bouclée — " + sptFmt(run.total);
+    tt.textContent = run.marche
+      ? "Bravo 💪 Séance bouclée (" + sptFmt(run.total) + "). N'oublie pas ta marche du jour 🚶"
+      : "Bravo 💪 Séance bouclée — " + sptFmt(run.total);
+    if (run.marche && !SPT.bravoVu) { SPT.bravoVu = true; try { feedback("💪 Bravo ! N'oublie pas ta marche du jour 🚶", "win"); } catch (e) { } }
     peindre("#12C98A", 100);
     if (go) { go.textContent = "↻ RECOMMENCER"; go.className = "spt-go ok"; }
     barre(false);
@@ -11669,9 +11678,11 @@ function bindSport() {
       }
     }
     cc.arme = "intervalles";   // un préréglage d'intervalles arme les intervalles
+    SPT.dernier = null;
     sptCfgSet(cc); sptArreter(true); render();
   });
-  function armer(quoi) { var cc = sptCfg(); cc.arme = quoi; sptCfgSet(cc); }
+  // Un réglage touché = on revient aux réglages (on oublie la dernière séance).
+  function armer(quoi) { var cc = sptCfg(); cc.arme = quoi; sptCfgSet(cc); SPT.dernier = null; }
 
   var durs = document.querySelectorAll("[data-spt-dur]");
   for (var d = 0; d < durs.length; d++) durs[d].addEventListener("click", function () {
@@ -11784,6 +11795,7 @@ function bindSport() {
   var r14b = document.querySelectorAll(".r14-bip");
   for (var rb = 0; rb < r14b.length; rb++) r14b[rb].addEventListener("click", function () {
     var total = parseInt(this.getAttribute("data-bip"), 10) || 300;
+    SPT.prochainMarche = true; SPT.bravoVu = false;
     try { sptDemarrer(sptPlanBips(total, 30), "bips"); } catch (e) { }
     try { buzz("tap"); } catch (e) { }
     render();
@@ -11811,6 +11823,7 @@ function bindSport() {
   if (go) go.addEventListener("click", function () {
     var cc = lire();
     if (!SPT.run) {
+      if (SPT.dernier) { SPT.prochainMarche = SPT.dernier.marche; SPT.bravoVu = false; sptDemarrer(SPT.dernier.plan, SPT.dernier.type); return; }
       if (cc.arme === "bips") sptDemarrer(sptPlanBips(cc.dur, cc.cycle), "bips");
       else sptDemarrer(sptPlanIntervalles(cc), "intervalles");
       return;
@@ -11818,7 +11831,7 @@ function bindSport() {
     if (SPT.run.pause != null) sptReprendre(); else sptPause();
   });
   var stop = document.getElementById("spt-stop");
-  if (stop) stop.addEventListener("click", function () { sptArreter(false); });
+  if (stop) stop.addEventListener("click", function () { SPT.dernier = null; sptArreter(false); });
 
 
   // Sortie et retour d'écran : bascule audio automatique, puis recalage
@@ -14728,7 +14741,7 @@ function bindProgRun() {
     if (SPT.run.pause != null) sptReprendre(); else sptPause();
   });
   var stop = document.getElementById("spt-stop");
-  if (stop) stop.addEventListener("click", function () { sptArreter(false); });
+  if (stop) stop.addEventListener("click", function () { SPT.dernier = null; sptArreter(false); });
   if (!window.__sptVis) {
     window.__sptVis = true;
     document.addEventListener("visibilitychange", function () {

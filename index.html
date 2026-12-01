@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "30/11 - Bascule au jour du jour";
+var APP_VERSION = "01/12 - Nouvelle date = remise à zéro";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -2600,8 +2600,27 @@ function loadFromCloud(cb){
     clients=clients.filter(function(cc){return String(cc.slug||"").indexOf("__")!==0;});
     if(clients.length>0){
       lsSetStr("amcoach_name_"+CLIENT,clients[0].name);
+      // 🔄 01/12 · Akli : nouvelle date de départ = on repart à zéro. Les
+      // journées gardées sur le téléphone (ancien départ) sont vidées ; les
+      // lignes encore sur le serveur sont remises juste après.
+      try{
+        var __old=lsGetStr("amcoach_start_"+CLIENT), __new=clients[0].start_date;
+        if(__old&&__new&&String(__old).slice(0,10)!==String(__new).slice(0,10)){
+          var __A=getAllData(); for(var __k in __A){if(+__k>=0&&+__k<90)delete __A[__k];} lsSet("amcoach_"+CLIENT,__A);
+        }
+      }catch(e){}
       lsSetStr("amcoach_start_"+CLIENT,clients[0].start_date);
     }
+    // 🔄 Signal de remise à zéro envoyé par le coach (504.raz) : le téléphone
+    // vide ses journées gardées en local, puis reprend celles du serveur.
+    try{
+      var __acc=null;for(var __r=0;__r<rows.length;__r++)if(rows[__r].day_index===504){__acc=rows[__r].data;break;}
+      var __raz=__acc&&__acc.raz;
+      if(__raz&&__raz!==lsGetStr("amcoach_raz_"+CLIENT)){
+        var __B=getAllData(); for(var __k3 in __B){if(+__k3>=0&&+__k3<90)delete __B[__k3];} lsSet("amcoach_"+CLIENT,__B);
+        lsSetStr("amcoach_raz_"+CLIENT,__raz);
+      }
+    }catch(e){}
     if(rows.length>0){
       var all=getAllData();
       for(var i=0;i<rows.length;i++){
@@ -22414,11 +22433,25 @@ function bindCoach(){
     if(!nd)return;
     var slug=state.coachDetail;
     var cls=lsGet("amcoach_clients",[]);
+    if(__cc&&String(__cc.start_date||"").slice(0,10)===nd)return;
     // 🔄 Un bloc plus récent existe (ex. test-b2) : c'est LUI qu'on décale.
     // Le bloc terminé garde sa date : c'est son historique (cas Akli 04/11 :
     // son 90 jours était passé au 09/11 et son 6 semaines restait au 02/11).
     var base=String(slug).replace(/-b\d+$/,""), cur=String(slug).match(/-b(\d+)$/), nCur=cur?+cur[1]:1, cible=slug, nMax=nCur;
     for(var bi=0;bi<cls.length;bi++){var mb=String(cls[bi].slug).match(/-b(\d+)$/);if(mb&&String(cls[bi].slug).replace(/-b\d+$/,"")===base&&+mb[1]>nMax){nMax=+mb[1];cible=cls[bi].slug;}}
+    // 🔄 01/12 · Akli : « on doit vider à zéro quand je change la date de départ :
+    // le client n'était pas prêt, je recommence ». Les journées (0 à 89) sont
+    // effacées ; accès, programme, thème, bilan et cycle sont gardés.
+    var __A0=lsGet("amcoach_"+cible,{}), __n=0;
+    for(var __k in __A0){var __d=__A0[__k];if(+__k>=0&&+__k<90&&__d&&Object.keys(__d).length)__n++;}
+    if(__n&&!confirm("Nouvelle date de départ : les "+__n+" journée"+(__n>1?"s":"")+" déjà remplie"+(__n>1?"s":"")+" seront effacée"+(__n>1?"s":"")+" pour repartir à zéro.\n\nContinuer ?"))return;
+    if(__n){
+      for(var __k2 in __A0){if(+__k2>=0&&+__k2<90)delete __A0[__k2];}
+      lsSet("amcoach_"+cible,__A0);
+      sbFetch("tracking?client_slug=eq."+encodeURIComponent(cible)+"&day_index=lt.90",{method:"DELETE"}).catch(function(){});
+      // signal pour le téléphone du client
+      try{var __E=JSON.parse(JSON.stringify(__A0[504]||{}));__E.raz=new Date().toISOString();coachSaveSlot(cible,504,__E);}catch(e){}
+    }
     var cName=cible, ancien=null;
     for(var ci=0;ci<cls.length;ci++){if(cls[ci].slug===cible){ancien=cls[ci].start_date;cls[ci].start_date=nd;cName=cls[ci].name;break;}}
     lsSet("amcoach_clients",cls);
@@ -22433,7 +22466,7 @@ function bindCoach(){
       }
       if(A[517]&&A[517].debut){var M2=JSON.parse(JSON.stringify(A[517]));M2.debut=nd;coachSaveSlot(cible,517,M2);}
     }catch(e){}
-    feedback(cible!==slug?"📅 Date appliquée au Bloc "+nMax+" (en cours) · le bloc terminé garde son historique":"📅 Date de départ mise à jour","ok");
+    feedback((cible!==slug?"📅 Date appliquée au Bloc "+nMax+" (en cours)":"📅 Date de départ mise à jour")+(__n?" · journées remises à zéro":""),"ok");
     if(cible!==slug)state.coachDetail=cible;
     render();
     });

@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "30/11 - Recommencer la séance";
+var APP_VERSION = "30/11 - Bascule au jour du jour";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -6097,6 +6097,13 @@ function svgRing(pct,color,size,w){
 
 // ═══════════ RENDER ROOT ═══════════
 // ═══════════ SCROLL AUTO EN HAUT AU CHANGEMENT DE PAGE ═══════════
+if(!window.__jourVis){window.__jourVis=true;
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState!=="visible"||IS_COACH||state.selDay==null)return;
+    if(state.__selDate&&state.__selDate!==isoLocal())render();
+  });
+  window.addEventListener("pageshow",function(){if(!IS_COACH&&state.selDay!=null&&state.__selDate&&state.__selDate!==isoLocal())render();});
+}
 // render() est appelé à chaque micro-changement d'état (cocher une habitude,
 // saisir un poids...). On ne remonte en haut QUE si la destination a changé.
 var _lastRoute=null;
@@ -6200,9 +6207,32 @@ function renderRestaure(G) {
   if ((G.champ || memeEcran) && Math.abs((window.scrollY || 0) - G.y) > 4) window.scrollTo(0, G.y);
 }
 
+// 📅 30/11 · Akli : la journée d'hier était restée ouverte (l'appli tourne en
+// arrière-plan sur le téléphone). Le lendemain, il a écrit ses notes du jour
+// dans la journée d'hier. Si la date a changé depuis l'ouverture d'une
+// journée, on bascule sur la journée du jour.
+function journeeAJour(){
+  if(IS_COACH)return false;
+  var auj=isoLocal(), st=lsGetStr("amcoach_start_"+CLIENT);
+  if(state.selDay==null){state.__selVu=null;return false;}
+  if(state.__selVu!==state.selDay){
+    state.__selVu=state.selDay; state.__selDate=auj;
+    state.__selAuj=!!st&&state.selDay===getToday90(st);
+    return false;
+  }
+  if(state.__selDate&&state.__selDate!==auj){
+    var t=st?Math.max(0,Math.min(getToday90(st),(progLen(st)||90)-1)):null;
+    state.selDay=(state.__selAuj&&t!=null)?t:null;
+    state.__selVu=state.selDay; state.__selDate=auj; state.__selAuj=true;
+    return true;
+  }
+  return false;
+}
 function render(){
   var __G = renderGarde();
+  var __nj = false; try{ __nj = journeeAJour(); }catch(e){}
   renderView();
+  if(__nj){try{feedback("📅 Nouveau jour : te voici sur la journée d'aujourd'hui","ok");}catch(e){}}
   try{if(!IS_COACH)setTimeout(quetesVerifier,350);}catch(e){}
   renderRestaure(__G);
   scrollTopIfRouteChanged();

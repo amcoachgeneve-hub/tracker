@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "01/12 - Nouvelle date = remise à zéro";
+var APP_VERSION = "03/12 - Boucle de rechargement corrigée";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -1950,8 +1950,16 @@ try{
   }
 }catch(e){}
 var IS_QG=params.get("qg")==="1";
-var BLOC=CLIENT?parseInt(localStorage.getItem("amcoach_bloc_"+CLIENT)||"1"):1;
-if(BLOC>1&&CLIENT)CLIENT=CLIENT+"-b"+BLOC;
+// 03/12 · Akli : l'appli se rechargeait en boucle (écran bloqué, photo qui
+// clignote) avec un lien « ?client=test-b2 ». Le numéro de bloc était lu sous
+// la mauvaise clé (« test-b2 ») : l'appli se croyait au bloc 1, voyait un bloc 2
+// et rechargeait, sans fin. Un lien qui porte déjà « -bN » donne son bloc.
+var BLOC=1;
+if(CLIENT){
+  var __mb=String(CLIENT).match(/-b(\d+)$/);
+  if(__mb){BLOC=+__mb[1];try{var __kb="amcoach_bloc_"+CLIENT.replace(/-b\d+$/,"");if((+localStorage.getItem(__kb)||1)<BLOC)localStorage.setItem(__kb,String(BLOC));}catch(e){}}
+  else{BLOC=parseInt(localStorage.getItem("amcoach_bloc_"+CLIENT)||"1");if(BLOC>1)CLIENT=CLIENT+"-b"+BLOC;}
+}
 var BASE_CLIENT=CLIENT?CLIENT.replace(/-b\d+$/,""):null;
 var IS_COACH=params.get("coach")==="1";
 var state={
@@ -2582,7 +2590,16 @@ function blocCloudVerif(){
   var L=[2,3,4].map(function(n){return '"'+BASE_CLIENT+'-b'+n+'"';}).join(",");
   try{sbFetch("clients?slug=in.("+encodeURIComponent(L)+")&select=slug").then(function(r){return r.json();}).then(function(rows){
     var max=1;(rows||[]).forEach(function(x){var m=String(x.slug).match(/-b(\d+)$/);if(m&&+m[1]>max)max=+m[1];});
-    if(max>BLOC){try{localStorage.setItem("amcoach_bloc_"+BASE_CLIENT,String(max));}catch(e){}window.location.reload();}
+    if(max>BLOC){
+      // Garde-fou : un seul rechargement automatique par minute, jamais de boucle.
+      var __t=+(sessionStorage.getItem("amcoach_blocReload")||0);
+      if(Date.now()-__t<60000)return;
+      try{sessionStorage.setItem("amcoach_blocReload",String(Date.now()));}catch(e){}
+      try{localStorage.setItem("amcoach_bloc_"+BASE_CLIENT,String(max));}catch(e){}
+      // Le lien porte un ancien bloc (« -b2 » alors qu'il y a un « -b3 ») : on corrige l'adresse.
+      try{if(/-b\d+$/.test(new URLSearchParams(location.search).get("client")||"")){var __u2=new URL(location.href);__u2.searchParams.set("client",BASE_CLIENT+"-b"+max);location.replace(__u2.toString());return;}}catch(e){}
+      window.location.reload();
+    }
   }).catch(function(){});}catch(e){}
 }
 function loadFromCloud(cb){

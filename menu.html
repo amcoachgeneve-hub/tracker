@@ -387,9 +387,12 @@ var IS_ADMIN=params.get("admin")==="1";
 // menu, sans calendrier ni onglets. menu.html?menu=<clé>&resume=1&jour=<n>
 var RESUME=params.get("resume")==="1";
 if(MENU&&!MENUS[MENU])MENU=null;
-var PHASE_ORDER=["equilibre","acceleration","cyclage"];
-// Déblocage anticipé : phase 2 au jour 25 (idx 24), phase 3 au jour 53 (idx 52)
-var UNLOCK_AT=[0,24,52];
+// 04/12 · Akli : Fayza, à la fin de ses 90 jours, ne voyait pas la suite.
+// Phase 4 « Retour à la vie normale » (le rééquilibrage) : visible au jour 85
+// pour préparer ses courses, puis menu du jour à partir du jour 91.
+var PHASE_ORDER=["equilibre","acceleration","cyclage","retour"];
+// Déblocage anticipé : phase 2 au jour 25 (idx 24), phase 3 au jour 53 (idx 52), phase 4 au jour 85 (idx 84)
+var UNLOCK_AT=[0,24,52,84];
 var state={
   tab:"aliments",
   clientName:"",
@@ -425,7 +428,10 @@ function checkAccess(cb){
     if(rows&&rows.length){
       var a=rows[0].data||{};
       var today=new Date().toISOString().split("T")[0];
-      if(a.off||(a.end&&today>a.end)){state.accessDenied=true;}
+      // ⏳ 29/11 · Reset 14 jours sans rééquilibrage : 2 jours de plus pour valider avec le coach.
+      var fin=a.end;
+      if(fin&&!a.reeq&&MENU==="14jours"){var e=new Date(fin+"T12:00:00");e.setDate(e.getDate()+2);fin=e.toISOString().split("T")[0];}
+      if(a.off||(fin&&today>fin)){state.accessDenied=true;}
       state.accEnd=a.end||"";
       state.accReeq=!!a.reeq;
     }
@@ -498,7 +504,9 @@ function sixVerrouHTML(){
     '<div style="font-size:24px">🔒</div><div style="font-weight:900;font-size:14px;color:#333;margin-top:2px">Partie 2 · semaines 4 à 6</div>'+
     '<div style="font-size:12px;color:#777;line-height:1.5;margin-top:4px">Elle se débloque le <b style="text-transform:capitalize">'+sixDateDeblocage()+'</b> (jour '+(SIX_DEBLOCAGE+1)+'), au milieu de ta semaine 3.<br>Concentre-toi sur la partie 1 d\'ici là.</div></div>';
 }
-function currentPhaseIdx(){return Math.min(Math.floor(dayGlobal()/28),2);}
+// Jour du programme sans plafond (dayGlobal() s'arrête à 89).
+function jourBrut(){if(!state.clientStart)return 0;return Math.max(0,Math.floor((Date.now()-new Date(state.clientStart).getTime())/86400000));}
+function currentPhaseIdx(){if(jourBrut()>=90)return 3;return Math.min(Math.floor(dayGlobal()/28),2);}
 
 function loadRecipes(menu,cb){
   sbFetch("recipes?menu=eq."+encodeURIComponent(menu)+"&select=*").then(function(r){
@@ -1047,12 +1055,12 @@ function viewPhaseNav(){
     return '<div style="padding:0 14px;margin-bottom:10px"><div style="padding:10px;border-radius:10px;background:linear-gradient(120deg,#12B5EA,#8A3FFF);color:#fff;font-weight:800;font-size:12px;text-align:center">Programme dédié · '+esc(MENUS[MENU].name)+'</div></div>';
   }
   var h='<div style="display:flex;gap:6px;padding:0 14px;margin-bottom:10px">';
-  for(var i=0;i<3;i++){
+  for(var i=0;i<PHASE_ORDER.length;i++){
     var key=PHASE_ORDER[i];
     var unlocked=phaseUnlocked(i);
     var active=MENU===key;
     if(unlocked){
-      h+='<button class="phase-btn" data-phase="'+key+'" style="flex:1;padding:10px 4px;border-radius:10px;border:none;cursor:pointer;font-weight:800;font-size:11px;background:'+(active?K:"#fff")+';color:'+(active?"#fff":"#888")+';box-shadow:0 1px 3px rgba(0,0,0,.06)">Phase '+(i+1)+'<br><span style="font-size:9px;font-weight:700;opacity:.7">'+esc(MENUS[key].name.split(" — ")[0])+'</span></button>';
+      h+='<button class="phase-btn" data-phase="'+key+'" style="flex:1;padding:10px 4px;border-radius:10px;border:none;cursor:pointer;font-weight:800;font-size:11px;background:'+(active?K:"#fff")+';color:'+(active?"#fff":"#888")+';box-shadow:0 1px 3px rgba(0,0,0,.06)">Phase '+(i+1)+'<br><span style="font-size:9px;font-weight:700;opacity:.7">'+esc(key==="retour"?"Rééquilibrage":MENUS[key].name.split(" — ")[0])+'</span></button>';
     }else{
       h+='<div style="flex:1;padding:10px 4px;border-radius:10px;font-weight:800;font-size:11px;background:#EEE;color:#BBB;text-align:center">🔒 Phase '+(i+1)+'<br><span style="font-size:9px;font-weight:700">jour '+(UNLOCK_AT[i]+1)+'</span></div>';
     }
@@ -1197,7 +1205,7 @@ function viewCalendar(){
       if(menuPesee(MENU,i))tag+='<span class="dc-tag" style="color:'+(t?'#fff':'#0057A8')+'">⚖️</span>';
       var hasRecipe=cfgMenu.recettes&&(state.recipes[keyOf(MENU,i,"dej")]||state.recipes[keyOf(MENU,i,"pdej")]||state.recipes[keyOf(MENU,i,"diner")]);
       var phIdx=PHASE_ORDER.indexOf(MENU);
-      var isToday=CLIENT&&state.clientStart&&(FORCED?(Math.max(0,dayGlobal()-menuDecalage(MENU))%MENU_DAYS(MENU))===i:(Math.floor(dayGlobal()/28)===phIdx&&(dayGlobal()%28)===i));
+      var isToday=CLIENT&&state.clientStart&&(FORCED?(Math.max(0,dayGlobal()-menuDecalage(MENU))%MENU_DAYS(MENU))===i:(phIdx===3?(jourBrut()>=90&&((jourBrut()-90)%MENU_DAYS("retour"))===i):(Math.floor(dayGlobal()/28)===phIdx&&(dayGlobal()%28)===i)));
       var todayStyle=isToday?(t?'border-color:#FFD600;border-width:3px;font-weight:900':'border-color:#D52B1E;border-width:2.5px;font-weight:900'):'';
       h+='<button class="'+cls+'" data-day="'+i+'" style="'+todayStyle+'">'+(i+1)+tag+(hasRecipe?'<span class="dc-dot"></span>':'')+'</button>';
     }
@@ -1809,7 +1817,7 @@ function bindMain(){
 // en arrière-plan. Sans ce contrôle, la cliente voyait l'ancien menu jusqu'à
 // la réouverture suivante. On relit la page quelques secondes après
 // l'ouverture : si la version a changé, on recharge une seule fois.
-var MENU_VERSION="26/11 - Assiette OFF corrigée";
+var MENU_VERSION="04/12 - Phase 4 Retour au jour 85";
 (function(){
   function verifier(){
     try{

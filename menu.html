@@ -388,11 +388,11 @@ var IS_ADMIN=params.get("admin")==="1";
 var RESUME=params.get("resume")==="1";
 if(MENU&&!MENUS[MENU])MENU=null;
 // 04/12 · Akli : Fayza, à la fin de ses 90 jours, ne voyait pas la suite.
-// Phase 4 « Retour à la vie normale » (le rééquilibrage) : visible au jour 85
+// Phase 4 « Retour à la vie normale » (le rééquilibrage) : visible au jour 82
 // pour préparer ses courses, puis menu du jour à partir du jour 91.
 var PHASE_ORDER=["equilibre","acceleration","cyclage","retour"];
-// Déblocage anticipé : phase 2 au jour 25 (idx 24), phase 3 au jour 53 (idx 52), phase 4 au jour 85 (idx 84)
-var UNLOCK_AT=[0,24,52,84];
+// Déblocage anticipé : phase 2 au jour 25 (idx 24), phase 3 au jour 53 (idx 52), phase 4 au jour 82 (idx 81)
+var UNLOCK_AT=[0,24,52,81];
 var state={
   tab:"aliments",
   clientName:"",
@@ -1817,7 +1817,7 @@ function bindMain(){
 // en arrière-plan. Sans ce contrôle, la cliente voyait l'ancien menu jusqu'à
 // la réouverture suivante. On relit la page quelques secondes après
 // l'ouverture : si la version a changé, on recharge une seule fois.
-var MENU_VERSION="04/12 - Phase 4 Retour au jour 85";
+var MENU_VERSION="05/12 - Rééquilibrage ouvert au jour 82";
 (function(){
   function verifier(){
     try{

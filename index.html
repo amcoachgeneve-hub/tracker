@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "06/12 - Bilan semaine jugé sur la balance";
+var APP_VERSION = "06/12 - Bouton décalage de fin";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -5956,12 +5956,13 @@ var OBJF_FIN={
 // 🎓 Jour du diplôme : Reset 14 → dernier jour. 6 semaines et 90 jours → le
 // dernier dimanche du programme (jour de pesée), dès que la pesée est saisie.
 // Le lendemain, il s'ouvre même sans pesée.
-function diplomeJour(start,progB){
+function diplomeJour(start,progB,allData){
+  var __dc=progDecal(allData); if(__dc)return progB-1+__dc;
   if(progB<=14||!start)return progB-1;
   try{var d=new Date(start+"T12:00:00");d.setDate(d.getDate()+progB-1);return progB-1-d.getDay();}catch(e){return progB-1;}
 }
 function diplomeDispo(allData,start,progB,t90){
-  var j=diplomeJour(start,progB);
+  var j=diplomeJour(start,progB,allData);
   if(t90>j)return true;
   if(t90<j)return false;
   if(progB<=14)return true;
@@ -5969,7 +5970,7 @@ function diplomeDispo(allData,start,progB,t90){
   return w>20&&w<400;
 }
 function finaleDonnees(allData,start,progB){
-  var fin=Math.min(getToday90(start),progB-1), dep=null, cur=null, n0=null, n1=null, rem=0;
+  var fin=Math.min(getToday90(start),progB-1+progDecal(allData)), dep=null, cur=null, n0=null, n1=null, rem=0;
   try{var PD=poidsDepart(allData,start);if(PD)dep=PD.v;}catch(e){}
   for(var i=0;i<=fin;i++){var D=allData[i]||{};
     var w=parseFloat(String(D.poids||"").replace(",","."));if(w>20&&w<400){if(dep==null)dep=w;cur=w;}
@@ -6635,7 +6636,7 @@ function progLen(start,data){
   // getAllData() rendrait celles du coach et annoncerait 90 pour tout le monde.
   var acc=(data||getAllData())[504]||{};
   var pd=90;
-  if(acc.end&&start){var d=Math.floor((new Date(acc.end)-new Date(start))/86400000)+1;if(d>0&&d<90)pd=d;}
+  if(acc.end&&start){var d=Math.floor((new Date(acc.end)-new Date(start))/86400000)+1-progDecal(data);if(d>0&&d<90)pd=d;}
   // Une fin d'accès mal saisie (11 jours au lieu de 14) ne crée pas un
   // « Reset 11 jours » : un programme court dure au moins 14 jours.
   if(pd<14)pd=14;
@@ -6643,6 +6644,9 @@ function progLen(start,data){
 }
 // 🥗 RÉÉQUILIBRAGE OFFERT : 4 semaines ajoutées après un Reset 14 jours.
 // Le calendrier dure alors 42 jours, mais le programme reste un Reset.
+// ⏩ DÉCALAGE (Akli, 06/12) : jours ajoutés à la fin sans changer la nature du
+// programme. Léo : 6 semaines + 3 jours, fin et diplôme le mercredi.
+function progDecal(data){var a=(data||getAllData())[504]||{};var n=parseInt(a.decal,10);return n>0&&n<30?n:0;}
 function progReeq(data){var a=(data||getAllData())[504]||{};return !!a.reeq;}
 function progBase(start,data){var n=progLen(start,data);return progReeq(data)?14:n;}
 // ═══════════ ⚡ 14 JOURS / 🏆 90 JOURS — VISIBLE PARTOUT CÔTÉ COACH ═══════════
@@ -10453,7 +10457,7 @@ function openRapportSimple(name,start,period,dataOverride,retour){
   // Rapport « programme complet » (14 jours d'un Reset, 42 d'un 6 semaines) :
   // du jour 1 au dernier jour du programme, même consulté plus tard.
   try{var __pb=progBase(start,allData),__pl=progLen(start,allData);
-    if(period===__pb||period===__pl){fin=Math.min(t90,period-1);deb=0;}}catch(e){}
+    if(period===__pb||period===__pl){fin=Math.min(t90,period-1+progDecal(allData));deb=0;}}catch(e){}
   var jours=[],remplis=0,scores=[],poids=[],somm=[];
   for(var i=deb;i<=fin;i++){
     var d=allData[i]||{};
@@ -10724,7 +10728,7 @@ function openRapportSimple(name,start,period,dataOverride,retour){
   var FIN=null;
   try{
     var __pb2=progBase(start,allData),__pl2=progLen(start,allData);
-    if(deb===0&&(period===__pb2||period===__pl2)&&t90>=period-1){
+    if(deb===0&&(period===__pb2||period===__pl2)&&t90>=period-1+progDecal(allData)){
       var cpt={sport:0,nutrition:0,hydratation:0,sommeil:0},mind=0,fiertes=[];
       jours.forEach(function(d){var hb=d.habits||{};for(var k in cpt)if(hb[k])cpt[k]++;
         var m=d.mindset||{};if(m.fier||m.positif||m.negatif)mind++;
@@ -17915,6 +17919,9 @@ function viewCoachDetail(){
   var accStatus=isOff?'<span style="color:var(--brand)">⛔ COUPÉ</span>':isExpired?'<span style="color:var(--warn-d)">⏸️ EXPIRÉ ('+frDate(acc2.end)+')</span>':'<span style="color:var(--ok-d)">✅ ACTIF'+(acc2.end?' → '+frDate(acc2.end):' · illimité')+'</span>';
   h+='<div class="card" style="border-left:4px solid '+(isOff||isExpired?"var(--brand)":"var(--ok)")+';padding:13px 15px">'+
     '<div style="font-weight:800;font-size:13px;margin-bottom:10px">🔑 Accès : '+accStatus+'</div>'+
+    // ⏩ Décalage de fin exceptionnel : N jours ajoutés, le programme garde sa nature.
+    '<button id="acc-decal" style="width:100%;font-size:11.5px;font-weight:800;padding:9px 0;margin-bottom:8px;border:1.5px solid '+(progDecal(allData)?"var(--brand2)":"#999")+';border-radius:10px;background:'+(progDecal(allData)?"#F3ECFF":"#fff")+';color:'+(progDecal(allData)?"var(--brand2)":"#555")+'">'+
+      (progDecal(allData)?'⏩ Décalage de fin : +'+progDecal(allData)+' jour'+(progDecal(allData)>1?'s':'')+' · modifier':'⏩ Décalage de fin exceptionnel')+'</button>'+
     '<div style="display:flex;gap:8px">'+
     '<button id="acc-end" style="flex:1;font-size:11px;font-weight:800;padding:9px 0;border:1.5px solid #999;border-radius:10px;background:#fff;color:#555">📅 Date de fin</button>'+
     '<button id="acc-inf" style="flex:1;font-size:11px;font-weight:800;padding:9px 0;border:1.5px solid #999;border-radius:10px;background:#fff;color:#555">♾️ Illimité</button>'+
@@ -22545,6 +22552,24 @@ function bindCoach(){
       feedback("📅 Accès jusqu'au "+isoVersFr(nd),"ok");
       render();
     },{aide:"Au-delà, la cliente ne pourra plus ouvrir son tracker."});
+  });
+  var accDec=document.getElementById("acc-decal");
+  if(accDec)accDec.addEventListener("click",function(){
+    var slug=state.coachDetail, all=lsGet("amcoach_"+slug,{}), acc=all[504]||{};
+    var st=lsGetStr("amcoach_start_"+slug)||"";
+    if(!st){feedback("Pas de date de départ pour ce client","warn");return;}
+    var d0=progDecal(all);
+    var rep=prompt("Décalage de fin exceptionnel\n\nNombre de jours à ajouter à la fin du programme (0 pour annuler).\nLe programme garde sa nature : le bilan de fin et le diplôme arrivent le dernier jour, après la pesée.",String(d0||""));
+    if(rep===null)return;
+    var n=parseInt(String(rep).trim()||"0",10);
+    if(isNaN(n)||n<0||n>21){feedback("Entre un nombre de jours entre 0 et 21","warn");return;}
+    var base=progBase(st,all), e=new Date(st+"T12:00:00");
+    if(progReeq(all))base=progLen(st,all);
+    e.setDate(e.getDate()+base-1+n);
+    acc.end=isoLocal(e);
+    if(n)acc.decal=n;else delete acc.decal;
+    saveAcc(acc);
+    feedback(n?"⏩ Fin décalée de "+n+" jour"+(n>1?"s":"")+" : "+isoVersFr(acc.end):"Décalage annulé : fin le "+isoVersFr(acc.end),"ok");
   });
   var accInf=document.getElementById("acc-inf");
   if(accInf)accInf.addEventListener("click",function(){

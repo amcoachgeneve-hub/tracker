@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "06/12 - Bouton décalage de fin";
+var APP_VERSION = "06/12 - Message de fin de programme";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -10383,6 +10383,14 @@ function rapportBzHTML(o){
     '<div style="flex:0 0 auto;font-size:26px">'+o.vemo+'</div></div>'+
     '<div class="bz-c" style="border-left:4px solid '+o.vcoul+'"><div style="font-size:14px;font-weight:800;line-height:1.45;color:'+(bon?'#15803D':'#16203A')+'">'+esc(o.verdict)+'</div>'+
       (o.dPoids!=null&&o.kgLab.indexOf("départ")<0?'<div style="font-size:12px;color:#667085;margin-top:5px;font-weight:700">Depuis le départ : '+sg(o.dPoids)+' kg ('+nb(o.pDepart)+' → '+nb(o.pActuel)+' kg)</div>':'')+'</div>';
+  // 📝 Son parcours (fin de programme) : ses mots du bilan de départ.
+  if(o.parcours&&o.parcours.length){
+    h+='<div class="bz-c"><div class="bz-t">📝 Ton parcours</div>';
+    o.parcours.forEach(function(r){h+='<div style="display:flex;gap:9px;align-items:flex-start;margin-top:9px"><div style="font-size:18px;line-height:1.2">'+r[0]+'</div>'+
+      '<div style="flex:1;min-width:0"><div style="font-size:11.5px;font-weight:800;color:#667085">'+esc(r[1])+'</div>'+
+      '<div style="font-size:13.5px;font-weight:700;line-height:1.4;color:#16203A">'+(r[0]==="💪"?esc(r[2]):'« '+esc(r[2])+' »')+'</div></div></div>';});
+    h+='<div style="font-size:13px;font-weight:800;color:'+ok+';margin-top:11px">Et tu l\'as fait'+(o.dPoids!=null&&o.dPoids<0?' : '+sg(o.dPoids)+' kg.':'.')+'</div></div>';
+  }
   // 🏁 Analyse de fin : tout ce qui a été fait
   if(o.fin){
     var Fn=o.fin;
@@ -10747,10 +10755,43 @@ function openRapportSimple(name,start,period,dataOverride,retour){
       vcoul=(dPoids!=null&&dPoids<0)||assidu>=70?"#2FBF71":"#5B8FC7";
     }
   }catch(e){FIN=null;}
+  var __parcours=null;
+  // 🏁 06/12 · Akli : le message de FIN (6 semaines, 90 jours). Pas de « pour
+  // aller plus loin » : on félicite le parcours, puis on prépare la suite avec
+  // le rééquilibrage alimentaire et la case à renforcer.
+  try{
+    var __pbF=progBase(start,allData);
+    if(deb===0&&__pbF>14&&t90>=diplomeJour(start,__pbF,allData)){
+      var __kgF=(dPoids!=null&&dPoids<0)?"−"+String(-dPoids).replace(".",",")+" kg en "+nbJours+" jours : ":"";
+      var __pr=(priorite&&priorite.id!=="nutrition")?priorite:null;
+      verdict=(FIN?verdict+" ":"")+(__kgF&&!FIN?__kgF+"b":"B")+"ravo pour ce long parcours. Tu as traversé beaucoup d'épreuves et tu les as toutes surmontées."+
+        " Pour la suite, avec le rééquilibrage alimentaire"+(__pr?", renforce « "+__pr.lab+" » et tu seras au top":", garde ce rythme et tu seras au top")+"."+
+        " Encore félicitations, et suis bien ton rééquilibrage : il est extrêmement important pour garder ton résultat.";
+      salut="Bravo"; vemo="🏁"; vcoul="#2FBF71";
+      // 📝 Son parcours, tiré de son bilan de départ (les 3 questions + contexte).
+      try{
+        var __bl=((allData[600]||{}).list||[]); var __b=__bl[__bl.length-1]||{}; var __q=__b.q||{};
+        var __t=function(x){x=String(x||"").trim();return x.length>=2&&!/^(non|rien|-|\/|\.)$/i.test(x)?x:"";};
+        var L=[];
+        if(__t(__q.pq1))L.push(["🎯","Au départ, ce qui comptait le plus pour toi",__t(__q.pq1)]);
+        if(__t(__q.pq2))L.push(["🔁","Ce que tu avais déjà essayé avant",__t(__q.pq2)]);
+        if(__t(__q.pq3))L.push(["👀","Ceux qui devaient voir le changement",__t(__q.pq3)]);
+        var C=[];
+        if(__t(__q.prof))C.push(__t(__q.prof));
+        if(__t(__q.horaires))C.push("horaires "+__t(__q.horaires));
+        var __en=__t(__q.h15); if(__en&&!/^non/i.test(__en))C.push("vie de famille ("+__en.replace(/^oui\s*/i,"")+")");
+        if(__t(__q.freins))C.push("frein annoncé : "+__t(__q.freins).toLowerCase());
+        if(C.length)L.push(["💪","Tu as tenu malgré",C.join(" · ")]);
+        if(L.length)__parcours=L;
+      }catch(e){}
+      action="Suivre ton rééquilibrage alimentaire à la lettre, midi et soir. C'est lui qui garde ton résultat dans le temps."+
+        (__pr?" Et renforcer « "+__pr.lab+" » : "+(__pr.id==="sommeil"?"te coucher 30 minutes plus tôt, c'est la nuit que le corps récupère.":__pr.id==="hydratation"?"2 litres d'eau par jour.":__pr.id==="sport"?"garder tes séances et tes marches chaque semaine.":"le cocher chaque jour."):"");
+    }
+  }catch(e){}
   var corps=rapportBzHTML({fin:FIN,theme:clientTheme(allData),couleur:clientCouleur(allData),name:name,salut:salut,nbJours:nbJours,period:period,
     titre:(function(){if(FIN)return 'Ton analyse de fin · '+FIN.prog;try{var __b=progBase(start,allData);if(__b<=14&&nbJours>=14)return 'Ton bilan du Reset 14 jours';}catch(e){}return 'Ton bilan après '+nbJours+' jours';})(),
     kg:(FIN?dPoids:(dPeriode!=null?dPeriode:dPoids)), kgLab:(FIN?'depuis le départ':(dPeriode!=null?'sur ces '+nbJours+' jours':'depuis le départ')), dPoids:dPoids, pDepart:pDepart, pActuel:pActuel,
-    verdict:verdict, vcoul:vcoul, lent:(!FIN&&rythmeLent), vemo:vemo, assidu:assidu, prevAssidu:prevAssidu, moySom:moySom, prevSom:pSomMoy, pDelta:pDelta,
+    verdict:verdict, vcoul:vcoul, lent:(!FIN&&rythmeLent), parcours:__parcours, vemo:vemo, assidu:assidu, prevAssidu:prevAssidu, moySom:moySom, prevSom:pSomMoy, pDelta:pDelta,
     piliers:piliersAff, faibles:pilFaibles, priorite:priorite, action:action, serP:serP, serS:serS, serR:serR});
   if(retour==="html")return corps;
 

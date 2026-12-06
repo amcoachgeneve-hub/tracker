@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "06/12 - Diplôme au dernier dimanche après pesée";
+var APP_VERSION = "06/12 - Bilan semaine jugé sur la balance";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -10373,8 +10373,8 @@ function rapportBzHTML(o){
   var kg=o.kg, bon=(o.vcoul==="#2FBF71");
   var h='<div class="bz">'+
     '<div class="bz-hd" style="background:linear-gradient(135deg,'+C.d+','+C.m+')"><h1>'+esc(o.salut)+' '+esc(o.name)+(o.salut==="Bravo"?' 👏':'')+'</h1><p>'+esc(o.titre)+'</p></div>'+
-    '<div class="bz-hero"><div style="flex:0 0 auto;width:52px;height:52px;border-radius:50%;background:'+(kg!=null&&kg<0?ok:C.a)+';color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px">'+(kg!=null&&kg<0?'⬇':'⚖️')+'</div>'+
-    '<div style="flex:1;min-width:0">'+(kg!=null?'<div style="font-size:30px;font-weight:900;letter-spacing:-1px;line-height:1;color:'+(kg<0?ok:'#16203A')+'">'+sg(kg)+' <span style="font-size:17px">kg</span></div>'+
+    '<div class="bz-hero"><div style="flex:0 0 auto;width:52px;height:52px;border-radius:50%;background:'+(kg!=null&&kg<0?(o.lent?ko:ok):C.a)+';color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px">'+(kg!=null&&kg<0?'⬇':'⚖️')+'</div>'+
+    '<div style="flex:1;min-width:0">'+(kg!=null?'<div style="font-size:30px;font-weight:900;letter-spacing:-1px;line-height:1;color:'+(kg<0?(o.lent?ko:ok):'#16203A')+'">'+sg(kg)+' <span style="font-size:17px">kg</span></div>'+
       '<div style="font-size:12px;font-weight:700;color:#667085;margin-top:3px">'+esc(o.kgLab)+(o.pActuel!=null?' · '+nb(o.pActuel)+' kg aujourd\'hui':'')+'</div>':'<div style="font-size:15px;font-weight:800">Pas encore de pesée</div>')+'</div>'+
     '<div style="flex:0 0 auto;font-size:26px">'+o.vemo+'</div></div>'+
     '<div class="bz-c" style="border-left:4px solid '+o.vcoul+'"><div style="font-size:14px;font-weight:800;line-height:1.45;color:'+(bon?'#15803D':'#16203A')+'">'+esc(o.verdict)+'</div>'+
@@ -10649,6 +10649,22 @@ function openRapportSimple(name,start,period,dataOverride,retour){
     vcoul="#2FBF71";vemo="🏆";salut="Bravo";
   }
 
+  // ⚖️ 06/12 · Akli : le rythme de la SEMAINE se juge sur la balance. Homme
+  // −1 kg par semaine, femme −0,5 kg. En dessous de 60 % de l'objectif, pas
+  // de « Bravo » : le total reste salué, la semaine est dite telle qu'elle est.
+  var rythmeLent=false, cibleSem=null;
+  try{
+    var __sx=blocSexe(allData); cibleSem=__sx==="h"?1:(__sx==="f"?0.5:null);
+    if(cibleSem&&capGet(allData)==="perte"&&nbJours>=6&&nbJours<=8&&dPeriode!=null)
+      rythmeLent=(-dPeriode)<cibleSem*nbJours/7*0.6;
+  }catch(e){rythmeLent=false;}
+  if(rythmeLent){
+    var __kS=(dPeriode>0?"+":dPeriode<0?"−":"")+String(Math.abs(dPeriode)).replace(".",",");
+    verdict=(gros?"−"+String(-dPoids).replace(".",",")+" kg depuis le départ : ton parcours est solide. ":"")+
+      "Cette semaine : "+__kS+" kg, en dessous de l'objectif de −"+String(cibleSem).replace(".",",")+" kg par semaine. Le résultat suit l'assiette : il n'y a pas de miracle.";
+    vcoul="#E0A03C";vemo="🎯";salut="On fait le point,";
+  }
+
   // UNE action pour la semaine. Une seule : c'est ce qui la rend faisable.
   var action;
   if(priorite&&assidu>=65){
@@ -10675,6 +10691,12 @@ function openRapportSimple(name,start,period,dataOverride,retour){
     action+=" Ton sport suit le programme ("+sportProg.it.n+" sorties pour "+sportProg.obj+" prévues, bravo). Pour relancer la balance, bouge aussi les autres jours : une marche, même courte.";
   }
 
+  if(rythmeLent){
+    var __pn=null;for(var __i=0;__i<piliers.length;__i++)if(piliers[__i].id==="nutrition")__pn=piliers[__i];
+    var __actN="Suivre ton menu à la lettre, midi et soir, 7 jours sur 7, sans écart. Objectif : −"+String(cibleSem).replace(".",",")+" kg la semaine prochaine."+
+      (__pn&&__pn.pct>=85?" Ta case Nutrition est cochée, la balance montre des écarts : sois honnête avec toi-même.":"");
+    action=(!priorite||priorite.id==="nutrition"||!action)?__actN:action+" Et dans l'assiette : "+__actN.charAt(0).toLowerCase()+__actN.slice(1);
+  }
   // 🎨 LE BILAN NOUVELLE FORMULE (Akli, 17/11) : bleu pour les hommes, rose
   // pour les femmes, aux couleurs de l'appli. Le même corps sert au rapport du
   // dimanche et au haut de l'onglet Stats.
@@ -10724,7 +10746,7 @@ function openRapportSimple(name,start,period,dataOverride,retour){
   var corps=rapportBzHTML({fin:FIN,theme:clientTheme(allData),couleur:clientCouleur(allData),name:name,salut:salut,nbJours:nbJours,period:period,
     titre:(function(){if(FIN)return 'Ton analyse de fin · '+FIN.prog;try{var __b=progBase(start,allData);if(__b<=14&&nbJours>=14)return 'Ton bilan du Reset 14 jours';}catch(e){}return 'Ton bilan après '+nbJours+' jours';})(),
     kg:(FIN?dPoids:(dPeriode!=null?dPeriode:dPoids)), kgLab:(FIN?'depuis le départ':(dPeriode!=null?'sur ces '+nbJours+' jours':'depuis le départ')), dPoids:dPoids, pDepart:pDepart, pActuel:pActuel,
-    verdict:verdict, vcoul:vcoul, vemo:vemo, assidu:assidu, prevAssidu:prevAssidu, moySom:moySom, prevSom:pSomMoy, pDelta:pDelta,
+    verdict:verdict, vcoul:vcoul, lent:(!FIN&&rythmeLent), vemo:vemo, assidu:assidu, prevAssidu:prevAssidu, moySom:moySom, prevSom:pSomMoy, pDelta:pDelta,
     piliers:piliersAff, faibles:pilFaibles, priorite:priorite, action:action, serP:serP, serS:serS, serR:serR});
   if(retour==="html")return corps;
 

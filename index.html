@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "09/12 - IMC en couleur + prochaine étape";
+var APP_VERSION = "09/12 - IMC : seuil de la prochaine étape";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -21911,7 +21911,8 @@ function progressReport(slug,iA,iB){
     var __a=parseFloat(C.imcA),__b=parseFloat(C.imcB);
     if(!isNaN(__a)&&!isNaN(__b)){var __z0=__zI(__a),__z1=__zI(__b);
       if(__z0>1&&__z1<__z0)html+='<div class="blk" style="background:#FDF2F4;border:2px solid #F4A3B4"><strong style="color:#16203A">❤️ IMC : de « '+imcCatHTML(__z0)+' » à « '+imcCatHTML(__z1)+' ».</strong> Tu passes de '+String(__a).replace('.',',')+' à '+String(__b).replace('.',',')+' ('+'−'+String(Math.round((__a-__b)*10)/10).replace('.',',')+' points). Changer de catégorie d\'IMC, c\'est un chemin incroyable pour ta santé : cœur, articulations, sommeil, tout en profite.'+
-        (__z1>1?'<div style="margin-top:8px;font-weight:800">🎯 Prochaine étape : IMC « '+imcCatHTML(__z1-1)+' ».</div>':'')+'</div>';
+        (__z1>1?(function(){var seuil=BL_IMC_Z[__z1-1][1], tl=parseFloat((B&&B.taille)||(A&&A.taille))||0, kg=tl>0?Math.floor(seuil*Math.pow(tl/100,2)*10-1)/10:null;
+          return '<div style="margin-top:8px;font-weight:800">🎯 Prochaine étape : IMC « '+imcCatHTML(__z1-1)+' », c\'est-à-dire <b style="color:'+(__z1-1===1?'#16A34A':'#EA8A1A')+'">sous '+seuil+'</b>'+(kg?' (environ '+String(kg).replace('.',',')+' kg pour ta taille)':'')+'.</div>';})():'')+'</div>';
     }
   }catch(e){}
   // ─── Qualité de la perte ───

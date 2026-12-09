@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "09/12 - IMC : seuil de la prochaine étape";
+var APP_VERSION = "09/12 - Stats : fin au jour du diplôme";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -18554,7 +18554,10 @@ function coachAnalytics(){
     var ecart=t90-last;
     // ⏳ Pas encore commencé : ni en cours, ni compté dans les moyennes.
     var avenir=false; try{avenir=joursAvantDepart(c.start_date)>0;}catch(e){}
-    var fini=!avenir&&(last>=dur-1||t90>=dur-1&&remplis>=dur*0.6);
+    // 09/12 · Akli : le programme est fini au jour du diplôme (dernier dimanche
+    // après pesée, ou fin décalée), pas seulement au jour 90.
+    var __jd=dur-1; try{__jd=diplomeJour(c.start_date,dur,d);}catch(e){}
+    var fini=!avenir&&(last>=dur-1||t90>=dur-1&&remplis>=dur*0.6||(t90>=__jd&&last>=__jd-1&&remplis>=dur*0.6));
     var lache=!avenir&&!fini&&last>=0&&ecart>10;
     if(avenir)out.avenir=(out.avenir||0)+1;
     else if(fini)out.finis++; else if(lache)out.abandons++; else out.actifs++;

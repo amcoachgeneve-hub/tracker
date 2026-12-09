@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "09/12 - Progression : kg et cm en gros";
+var APP_VERSION = "09/12 - Story : sans la poitrine pour les femmes";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -21953,8 +21953,10 @@ function successCard(slug,iA,iB){
   // qu'un total de centimètres. « −38 cm de mensurations » ne parle à
   // personne et gonfle un chiffre en additionnant dix tours de mesure ;
   // « −9 cm de ventre » se comprend et se croit tout de suite.
-  if(C.topZones&&C.topZones[0])stats.push({n:C.topZones[0].d+" cm",l:C.topZones[0].label.toLowerCase(),c:"var(--gold)"});
-  if(C.topZones&&C.topZones[1])stats.push({n:C.topZones[1].d+" cm",l:C.topZones[1].label.toLowerCase(),c:"var(--gold)"});
+  var __femZ=String((B&&B.sexe)||(A&&A.sexe)||"").toUpperCase()==="F";
+  var __tzA=(C.topZones||[]).filter(function(z){return !(__femZ&&/poitrine/i.test(z.label||""));});
+  if(__tzA[0])stats.push({n:__tzA[0].d+" cm",l:__tzA[0].label.toLowerCase(),c:"var(--gold)"});
+  if(__tzA[1])stats.push({n:__tzA[1].d+" cm",l:__tzA[1].label.toLowerCase(),c:"var(--gold)"});
   if(C.dGras!=null&&C.dGras<0)stats.push({n:C.dGras+" kg",l:"de gras",c:"var(--ok)"});
   if(C.dGv!=null&&C.dGv<0)stats.push({n:""+C.dGv,l:"graisse viscérale",c:"var(--ok)"});
   if(C.dMus!=null&&C.dMus<0&&Math.abs(C.dMus)<=0.5)stats.push({n:"💪",l:"muscle protégé",c:"var(--brand2)"});
@@ -21963,6 +21965,16 @@ function successCard(slug,iA,iB){
   var seen={},uniq=[];
   for(var u=0;u<stats.length;u++){if(!seen[stats[u].l]){seen[stats[u].l]=1;uniq.push(stats[u]);}}
   stats=uniq.slice(0,4);
+  // 📸 09/12 · Akli : la story garde l'essentiel : le poids et la meilleure
+  // perte en centimètres. Deux chiffres, en grand.
+  var __fr=function(x){return String(x).replace("-","−").replace(".",",");};
+  // Femme : la poitrine ne compte pas comme « meilleure perte » (Akli, 09/12).
+  var __fem=String((B&&B.sexe)||(A&&A.sexe)||"").toUpperCase()==="F";
+  var __tz=(C.topZones||[]).filter(function(z){return !(__fem&&/poitrine/i.test(z.label||""));});
+  if(C.dPoids!=null&&C.dPoids<0&&__tz[0]){
+    stats=[{n:__fr(C.dPoids)+" kg",l:"sur la balance",c:"var(--ok)"},
+           {n:__fr(__tz[0].d)+" cm",l:__tz[0].label.toLowerCase(),c:"var(--gold)"}];
+  }
   if(!stats.length){alert("Pas encore assez de données comparables entre ces deux analyses.");return;}
   var cells='';
   for(var s=0;s<stats.length;s++){
@@ -21981,6 +21993,7 @@ function successCard(slug,iA,iB){
     '.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}'+
     '.cell{background:rgba(255,255,255,.05);border:1px solid #333;border-radius:16px;padding:16px 8px;text-align:center}'+
     '.cn{font-weight:900;font-size:24px;letter-spacing:.5px}'+
+    '.deux .cell{padding:24px 8px}.deux .cn{font-size:34px}'+
     '.cl{color:#8A8A8A;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-top:5px}'+
     '.bot{text-align:center}'+
     '.tag{color:#fff;font-weight:900;font-size:13px;letter-spacing:1px}'+
@@ -21992,7 +22005,7 @@ function successCard(slug,iA,iB){
     '<div><div class="brand"><div class="b" style="background:var(--brand)"></div><span class="bn">AM COACH GENÈVE</span><div class="b" style="background:var(--brand2)"></div></div>'+
     '<div class="ti"><div class="t1">🏆 Réussite Challenge</div><div class="t2">'+esc(prenom)+'</div>'+
     (C.challenge?'<div class="t3">'+C.challenge+'</div>':(C.jours?'<div class="t3">en '+C.jours+' jours</div>':''))+'</div></div>'+
-    '<div class="grid">'+cells+'</div>'+
+    '<div class="grid'+(stats.length===2?' deux':'')+'">'+cells+'</div>'+
     '<div class="bot"><div class="tag">TRANSFO\'PHYSIQUE</div><div class="sub2">@amcoachsportif · Méthode AM Transfo Physique</div></div>'+
     '</div>'+
     '<a class="ig" href="instagram://story-camera">📸 Ouvrir Instagram Story</a>'+
@@ -22029,8 +22042,9 @@ function bilanReport(slug,idx,mode,listeAutre,nomAutre){
       var dP=parseFloat(a.poids)-parseFloat(prev.poids);
       if(dP<0)Lb.push(["⚖️","−"+f1(-dP)+" kg depuis l'analyse "+idx+". Bravo !"]);
       var ma=a.mesures||{}, mp=prev.mesures||{}, best=null, tot=0;
+      var fem=String(a.sexe||prev.sexe||"").toUpperCase()==="F";
       BILAN_MESURES.forEach(function(M){var c=parseFloat(ma[M[0]]),o=parseFloat(mp[M[0]]);
-        if(c>0&&o>0&&o-c>0){tot+=o-c;if(!best||o-c>best[1])best=[M[1],o-c];}});
+        if(c>0&&o>0&&o-c>0){tot+=o-c;if(fem&&M[0]==="poitrine")return;if(!best||o-c>best[1])best=[M[1],o-c];}});
       if(best)Lb.push(["📏","Meilleure perte : "+best[0].toLowerCase()+", −"+f1(best[1])+" cm"+(tot>best[1]?" ("+f1(tot)+" cm au total)":"")+". Bravo !"]);
       var zIdx=function(v){var z=-1;for(var i=0;i<BL_IMC_Z.length;i++){if(v>=BL_IMC_Z[i][0])z=i;}return z;};
       if(imc&&imcPrev){

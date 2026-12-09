@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "09/12 - Qualité de perte : muscle, gras, eau";
+var APP_VERSION = "09/12 - Progression : kg et cm en gros";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -21715,6 +21715,14 @@ function compareBilans(A,B){
   function pd(s){var p=String(s||"").split("/");return p.length===3?new Date(p[2],p[1]-1,p[0]):null;}
   var da=pd(A.date),db=pd(B.date);
   C.jours=(da&&db)?Math.round((db-da)/86400000):null;
+  // 🏷️ 09/12 · Akli : on nomme le challenge, pas le nombre de jours exact
+  // (décalages, analyse faite quelques jours avant ou après).
+  C.challenge=null;
+  if(C.jours!=null){
+    if(C.jours>=10&&C.jours<=20)C.challenge="Reset 14 jours";
+    else if(C.jours>=35&&C.jours<=56)C.challenge="Challenge 6 semaines";
+    else if(C.jours>=80&&C.jours<=105)C.challenge="Challenge 90 jours";
+  }
   // ─── Qualité de la perte : d'où vient chaque kilo ? ───
   C.qualite=null;
   if(C.dPoids!=null&&C.dPoids<0&&C.dGras!=null){
@@ -21754,13 +21762,69 @@ function compareBilans(A,B){
 // C'est le réglage des cartes à partager : elles sont faites pour être
 // prises en capture d'écran, un bouton flottant se retrouverait sur la photo.
 // Le bouton est aussi masqué à l'impression, pour ne pas salir les PDF.
+// 📲 09/12 · Akli : « Envoyer en image » pour l'analyse et la progression,
+// comme le bilan 7 jours, en version sobre (fond blanc, même mise en page).
+// Images 1080 × 1920, coupées entre deux blocs, partagées vers WhatsApp.
+function docImagesHTML(nom){
+  return '<script>(function(){'+
+  'var NOM='+JSON.stringify(String(nom||"analyse"))+';'+
+  'function go(btn){'+
+  ' if(!window.html2canvas){btn.textContent="⏳ Chargement…";var sc=document.createElement("script");'+
+  '  sc.src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";'+
+  '  sc.onload=function(){go(btn);};sc.onerror=function(){btn.textContent="📲 Envoyer en image";alert("Connexion nécessaire pour créer l\u0027image.");};'+
+  '  document.head.appendChild(sc);return;}'+
+  ' btn.textContent="⏳ Création…";'+
+  ' var B=document.body,z0=B.style.zoom;B.style.zoom="1";'+
+  ' var box=document.createElement("div");box.id="doc-img";box.style.cssText="position:absolute;left:0;top:0;width:430px;background:#fff;padding:18px 16px 10px;z-index:-1";'+
+  ' [].slice.call(B.children).forEach(function(e){var t=e.tagName;if(t==="SCRIPT"||t==="STYLE"||e.id==="doc-back"||e.id==="doc-img"||(e.classList&&e.classList.contains("pdfbar"))||(t==="BUTTON"))return;box.appendChild(e.cloneNode(true));});'+
+  ' B.appendChild(box);'+
+  ' var W=430,S=1080/W,H=Math.floor(1920/S),PAD=30,FOOT=44,MAXH=H-PAD-FOOT,top0=box.getBoundingClientRect().top,tot=box.offsetHeight;'+
+  ' var kids=[].slice.call(box.querySelectorAll(":scope > *, :scope > .grid2 > *")).map(function(e){var r=e.getBoundingClientRect();return {t:r.top-top0,b:r.bottom-top0,h:r.height};});'+
+  ' var C=[];kids.forEach(function(k,i){if(k.h>=30)C.push(Math.round(k.b+2));});C.sort(function(a,b){return a-b;});'+
+  ' var cuts=[0],y=0;while(tot-y>MAXH){var n=Math.ceil((tot-y)/MAXH),id=y+(tot-y)/n,cut=-1,best=1e9;'+
+  '  C.forEach(function(c){if(c>y+60&&c<=y+MAXH&&Math.abs(c-id)<best){best=Math.abs(c-id);cut=c;}});'+
+  '  if(cut<=y)cut=y+MAXH;cuts.push(cut);y=cut;}cuts.push(tot);'+
+  ' html2canvas(box,{scale:S,backgroundColor:"#FFFFFF",useCORS:true,windowWidth:W}).then(function(cv){'+
+  '  box.remove();B.style.zoom=z0;var files=[],n=cuts.length-1,done=0;'+
+  '  for(var k=0;k<n;k++){(function(k){var c=document.createElement("canvas");c.width=1080;c.height=1920;var g=c.getContext("2d");'+
+  '   g.fillStyle="#FFFFFF";g.fillRect(0,0,1080,1920);var y0=cuts[k],h0=cuts[k+1]-cuts[k];'+
+  '   g.drawImage(cv,0,Math.round(y0*S),cv.width,Math.round(h0*S),0,Math.round(PAD*S),1080,Math.round(h0*S));'+
+  '   g.fillStyle="#98A2B3";g.font="700 28px -apple-system,Segoe UI,Roboto,sans-serif";g.textAlign="center";'+
+  '   g.fillText("AM Coach Genève"+(n>1?"  ·  "+(k+1)+"/"+n:""),540,1920-40);'+
+  '   c.toBlob(function(bl){files[k]=new File([bl],"analyse-"+(k+1)+".png",{type:"image/png"});done++;if(done===n)fin();},"image/png");})(k);}'+
+  '  function fin(){btn.textContent="📲 Envoyer en image";'+
+  '   if(navigator.canShare&&navigator.canShare({files:files})&&navigator.share){navigator.share({files:files,title:NOM}).catch(function(){});return;}'+
+  '   files.forEach(function(f){var a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();});}'+
+  ' }).catch(function(){box.remove();B.style.zoom=z0;btn.textContent="📲 Envoyer en image";alert("Image impossible : fais une capture d\u0027écran.");});'+
+  '}'+
+  'function pose(){var bar=document.querySelector(".pdfbar");if(!bar||document.getElementById("doc-img-btn"))return;'+
+  ' bar.style.display="flex";bar.style.gap="8px";var pb=bar.querySelector("button");if(pb){pb.style.flex="1";pb.textContent="📄 PDF";}'+
+  ' var b=document.createElement("button");b.id="doc-img-btn";b.textContent="📲 Envoyer en image";b.style.cssText="flex:1.6;background:linear-gradient(135deg,#22C55E,#0F9F6E)!important;color:#fff";'+
+  ' b.addEventListener("click",function(){go(b);});bar.insertBefore(b,bar.firstChild);}'+
+  'if(document.readyState!=="loading")pose();else document.addEventListener("DOMContentLoaded",pose);'+
+  '})();<\/script>';
+}
 function docRetourHTML(avecBouton){
   var b=(avecBouton===false)?"":
     '<style>@media print{#doc-back{display:none!important}}</style>'+
     '<button id="doc-back" aria-label="Retour" style="position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;z-index:99;'+
     'width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.94);'+
     'box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:19px;line-height:1;cursor:pointer">←</button>';
-  return b+
+  // 📄 09/12 · Akli : un PDF = UNE page A4, toujours. Avant l'impression, on
+  // mesure la page à la largeur A4 et on réduit l'échelle pour tout faire tenir.
+  var unePage='<style>@page{size:A4 portrait;margin:6mm}@media print{html,body{height:auto!important}body{padding:0!important;margin:0!important}}</style>'+
+    '<script>(function(){'+
+    'var W=650,H=880,z0=null;'+
+    'function fit(){try{if(document.querySelector(".bz"))return;var B=document.body;if(z0===null)z0=B.style.zoom||"";B.style.zoom="1";var w0=B.style.width,p0=B.style.padding;'+
+    'B.style.width=W+"px";B.style.padding="0";var h=Math.max(B.scrollHeight,document.documentElement.scrollHeight);'+
+    'var pb=document.querySelector(".pdfbar");if(pb)h-=pb.offsetHeight||0;'+
+    'B.style.width=w0;B.style.padding=p0;var z=Math.min(1,H/Math.max(1,h));'+
+    'B.style.zoom=String(Math.floor(z*1000)/1000);B.setAttribute("data-une-page","1");}catch(e){}}'+
+    'function reset(){try{var B=document.body;if(B.getAttribute("data-une-page")){B.style.zoom=z0||"";B.removeAttribute("data-une-page");}}catch(e){}}'+
+    'var P=window.print.bind(window);window.print=function(){fit();setTimeout(function(){P();setTimeout(reset,800);},60);};'+
+    'window.addEventListener("beforeprint",fit);window.addEventListener("afterprint",reset);'+
+    '})();<\/script>';
+  return b+unePage+
     '<script>(function(){'+
     'function retour(){ if(window.opener&&!window.opener.closed){window.close();return;} if(history.length>1){history.back();return;} window.close(); }'+
     'var b=document.getElementById("doc-back"); if(b)b.addEventListener("click",retour);'+
@@ -21816,10 +21880,16 @@ function progressReport(slug,iA,iB){
     '<div class="brand"><span class="bar br"></span>AM COACH GENÈVE<span class="bar bb"></span></div>'+
     '<div class="sub">Rapport de progression · Méthode AM Transfo Physique</div>'+
     '<h1>'+esc(cName)+' — Analyse '+(iA+1)+' → Analyse '+(iB+1)+'</h1>'+
-    '<div style="text-align:center;font-size:11.5px;color:var(--mute)">'+esc(A.date||"?")+' → '+esc(B.date||"?")+(C.jours?' · '+C.jours+' jours':'')+'</div>';
+    '<div style="text-align:center;font-size:11.5px;color:var(--mute)">'+esc(A.date||"?")+' → '+esc(B.date||"?")+(C.challenge?' · '+C.challenge:(C.jours?' · '+C.jours+' jours':''))+'</div>';
   // ─── En un coup d'œil ───
-  if(C.totalCm>0){
-    html+='<div class="big"><div class="n">−'+C.totalCm+' cm</div><div class="l">perdus au total sur tes mensurations</div></div>';
+  // 09/12 · Akli : les deux chiffres en gros, côte à côte : kilos et centimètres.
+  var __kgP=(C.dPoids!=null&&C.dPoids<0)?String(Math.round(-C.dPoids*10)/10).replace(".",","):null;
+  var __cmP=C.totalCm>0?String(C.totalCm).replace(".",","):null;
+  if(__kgP||__cmP){
+    html+='<div style="display:flex;gap:10px;justify-content:center;margin:12px 0 6px">'+
+      (__kgP?'<div class="big" style="flex:1;margin:0;background:#EAF8EF;border-radius:14px;padding:10px 6px"><div class="n">−'+__kgP+' kg</div><div class="l">sur la balance</div></div>':'')+
+      (__cmP?'<div class="big" style="flex:1;margin:0;background:#EAF8EF;border-radius:14px;padding:10px 6px"><div class="n">−'+__cmP+' cm</div><div class="l">sur tes mensurations</div></div>':'')+
+      '</div>';
   }
   html+='<h2>⚖️ Composition corporelle</h2>'+
     (C.dPoids!=null?'<div class="kv"><span>Poids</span><strong>'+C.poidsA+' → '+C.poidsB+' kg'+sgn(C.dPoids,true)+'</strong></div>':'')+
@@ -21858,9 +21928,9 @@ function progressReport(slug,iA,iB){
         '</div>';
     }
   }
-  html+='<div style="text-align:center;font-size:10px;color:var(--mute);margin-top:18px;letter-spacing:1px">AM COACH GENÈVE · MÉTHODE BALANCE-360 · @AMCOACHSPORTIF</div>'+
+  html+='<div style="text-align:center;font-size:10px;color:var(--mute);margin-top:18px;letter-spacing:1px">AM COACH GENÈVE · MÉTHODE AM TRANSFO PHYSIQUE · @AMCOACHSPORTIF</div>'+
     '<div class="pdfbar"><button onclick="window.print()">📄 Enregistrer en PDF</button></div>'+
-    docRetourHTML()+
+    docImagesHTML("Progression "+cName)+docRetourHTML()+
     '</body></html>';
   var win=window.open("","_blank");
   if(win){win.document.write(html);win.document.close();}
@@ -21888,7 +21958,7 @@ function successCard(slug,iA,iB){
   if(C.dGras!=null&&C.dGras<0)stats.push({n:C.dGras+" kg",l:"de gras",c:"var(--ok)"});
   if(C.dGv!=null&&C.dGv<0)stats.push({n:""+C.dGv,l:"graisse viscérale",c:"var(--ok)"});
   if(C.dMus!=null&&C.dMus<0&&Math.abs(C.dMus)<=0.5)stats.push({n:"💪",l:"muscle protégé",c:"var(--brand2)"});
-  if(C.jours)stats.push({n:C.jours+" j",l:"de discipline",c:"var(--gold)"});
+  if(C.jours&&!C.challenge)stats.push({n:C.jours+" j",l:"de discipline",c:"var(--gold)"});
   // dédoublonnage par libellé, puis on garde les 4 premiers
   var seen={},uniq=[];
   for(var u=0;u<stats.length;u++){if(!seen[stats[u].l]){seen[stats[u].l]=1;uniq.push(stats[u]);}}
@@ -21921,7 +21991,7 @@ function successCard(slug,iA,iB){
     '<div class="card">'+
     '<div><div class="brand"><div class="b" style="background:var(--brand)"></div><span class="bn">AM COACH GENÈVE</span><div class="b" style="background:var(--brand2)"></div></div>'+
     '<div class="ti"><div class="t1">🏆 Réussite Challenge</div><div class="t2">'+esc(prenom)+'</div>'+
-    (C.jours?'<div class="t3">en '+C.jours+' jours</div>':'')+'</div></div>'+
+    (C.challenge?'<div class="t3">'+C.challenge+'</div>':(C.jours?'<div class="t3">en '+C.jours+' jours</div>':''))+'</div></div>'+
     '<div class="grid">'+cells+'</div>'+
     '<div class="bot"><div class="tag">TRANSFO\'PHYSIQUE</div><div class="sub2">@amcoachsportif · Méthode AM Transfo Physique</div></div>'+
     '</div>'+
@@ -22071,7 +22141,7 @@ function bilanReport(slug,idx,mode,listeAutre,nomAutre){
     if(a.hab)kh+='<h2>Habitudes (notes)</h2><p>'+esc(a.hab)+'</p>';
   }
   kh+='<div class="pdfbar"><button onclick="window.print()">'+(isClient?'📤 Enregistrer en PDF — à envoyer au client':'📤 Enregistrer en PDF — version complète (Goodnotes / archives)')+'</button></div>'+
-    docRetourHTML()+'</body></html>';
+    docImagesHTML("Analyse "+(idx+1)+" "+cName)+docRetourHTML()+'</body></html>';
   var win=window.open("","_blank");
   if(win){win.document.write(kh);win.document.close();}
 }

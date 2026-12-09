@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "09/12 - Carte réussite 3D en relief";
+var APP_VERSION = "09/12 - Progression : IMC et catégorie";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -21897,7 +21897,20 @@ function progressReport(slug,iA,iB){
     (C.dGras!=null?'<div class="kv"><span>Gras (kg)</span><strong>'+C.grasA.toFixed(1)+' → '+C.grasB.toFixed(1)+' kg'+sgn(C.dGras,true)+'</strong></div>':'')+
     (C.dMus!=null?'<div class="kv"><span>Muscle (kg)</span><strong>'+C.musA.toFixed(1)+' → '+C.musB.toFixed(1)+' kg'+sgn(C.dMus,false)+'</strong></div>':'')+
     (C.dGv!=null?'<div class="kv"><span>Graisse viscérale</span><strong>'+C.gvA+' → '+C.gvB+sgn(C.dGv,true)+'</strong></div>':'')+
-    (C.imcA!=null&&C.imcB!=null?'<div class="kv"><span>IMC</span><strong>'+C.imcA+' → '+C.imcB+'</strong></div>':'');
+    (C.imcA!=null&&C.imcB!=null?(function(){
+      // 09/12 · Akli : IMC avec les points perdus et le changement de catégorie.
+      var zI=function(v){var z=-1;for(var i=0;i<BL_IMC_Z.length;i++){if(v>=BL_IMC_Z[i][0])z=i;}return z;};
+      var a1=parseFloat(C.imcA),b1=parseFloat(C.imcB),d1=Math.round((b1-a1)*10)/10,z0=zI(a1),z1=zI(b1);
+      var cat=(z0>=0&&z1>=0)?' <span style="font-size:11px;font-weight:800;color:var(--mute)">· '+BL_IMC_Z[z0][3]+(z1!==z0?' → '+BL_IMC_Z[z1][3]:'')+'</span>':'';
+      return '<div class="kv"><span>IMC</span><strong>'+C.imcA+' → '+C.imcB+(d1?' <span style="color:'+(d1<0?'var(--ok-d)':'var(--brand)')+'">('+(d1>0?'+':'−')+String(Math.abs(d1)).replace('.',',')+' pt)</span>':'')+cat+'</strong></div>';
+    })():'');
+  try{
+    var __zI=function(v){var z=-1;for(var i=0;i<BL_IMC_Z.length;i++){if(v>=BL_IMC_Z[i][0])z=i;}return z;};
+    var __a=parseFloat(C.imcA),__b=parseFloat(C.imcB);
+    if(!isNaN(__a)&&!isNaN(__b)){var __z0=__zI(__a),__z1=__zI(__b);
+      if(__z0>1&&__z1<__z0)html+='<div class="blk" style="background:#FDF2F4;border:2px solid #F4A3B4"><strong style="color:#C81E4B">❤️ IMC : de « '+BL_IMC_Z[__z0][3]+' » à « '+BL_IMC_Z[__z1][3]+' ».</strong> Tu passes de '+String(__a).replace('.',',')+' à '+String(__b).replace('.',',')+' ('+'−'+String(Math.round((__a-__b)*10)/10).replace('.',',')+' points). Changer de catégorie d\'IMC, c\'est un chemin incroyable pour ta santé : cœur, articulations, sommeil, tout en profite.</div>';
+    }
+  }catch(e){}
   // ─── Qualité de la perte ───
   if(C.qualite){
     var q=C.qualite;

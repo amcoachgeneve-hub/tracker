@@ -242,7 +242,7 @@ var MENUS={
 };
 var MENU_DAYS=function(m){return m==="14jours"?14:(m==="6semaines"?42:28);};
 // Le rééquilibrage commence le lendemain du Reset : son jour 1 = jour 15.
-function menuDecalage(m){return m==="reequilibrage"?14:0;}
+function menuDecalage(m){return m==="reequilibrage"?14:(m==="retour"?84:0);}
 // 🔷 Les programmes courts (Reset 14 jours, 6 semaines) suivent le même
 // protocole ON / OFF : seul le calendrier change.
 function estCourt(m){return m==="14jours"||m==="6semaines";}
@@ -506,7 +506,7 @@ function sixVerrouHTML(){
 }
 // Jour du programme sans plafond (dayGlobal() s'arrête à 89).
 function jourBrut(){if(!state.clientStart)return 0;return Math.max(0,Math.floor((Date.now()-new Date(state.clientStart).getTime())/86400000));}
-function currentPhaseIdx(){if(jourBrut()>=90)return 3;return Math.min(Math.floor(dayGlobal()/28),2);}
+function currentPhaseIdx(){if(jourBrut()>=84)return 3;return Math.min(Math.floor(dayGlobal()/28),2);}
 
 function loadRecipes(menu,cb){
   sbFetch("recipes?menu=eq."+encodeURIComponent(menu)+"&select=*").then(function(r){
@@ -1205,7 +1205,7 @@ function viewCalendar(){
       if(menuPesee(MENU,i))tag+='<span class="dc-tag" style="color:'+(t?'#fff':'#0057A8')+'">⚖️</span>';
       var hasRecipe=cfgMenu.recettes&&(state.recipes[keyOf(MENU,i,"dej")]||state.recipes[keyOf(MENU,i,"pdej")]||state.recipes[keyOf(MENU,i,"diner")]);
       var phIdx=PHASE_ORDER.indexOf(MENU);
-      var isToday=CLIENT&&state.clientStart&&(FORCED?(Math.max(0,dayGlobal()-menuDecalage(MENU))%MENU_DAYS(MENU))===i:(phIdx===3?(jourBrut()>=90&&((jourBrut()-90)%MENU_DAYS("retour"))===i):(Math.floor(dayGlobal()/28)===phIdx&&(dayGlobal()%28)===i)));
+      var isToday=CLIENT&&state.clientStart&&(FORCED?(Math.max(0,dayGlobal()-menuDecalage(MENU))%MENU_DAYS(MENU))===i:(phIdx===3?(jourBrut()>=84&&((jourBrut()-84)%MENU_DAYS("retour"))===i):(Math.floor(dayGlobal()/28)===phIdx&&(dayGlobal()%28)===i)));
       var todayStyle=isToday?(t?'border-color:#FFD600;border-width:3px;font-weight:900':'border-color:#D52B1E;border-width:2.5px;font-weight:900'):'';
       h+='<button class="'+cls+'" data-day="'+i+'" style="'+todayStyle+'">'+(i+1)+tag+(hasRecipe?'<span class="dc-dot"></span>':'')+'</button>';
     }
@@ -1817,7 +1817,7 @@ function bindMain(){
 // en arrière-plan. Sans ce contrôle, la cliente voyait l'ancien menu jusqu'à
 // la réouverture suivante. On relit la page quelques secondes après
 // l'ouverture : si la version a changé, on recharge une seule fois.
-var MENU_VERSION="05/12 - Rééquilibrage ouvert au jour 82";
+var MENU_VERSION="07/12 - Rééquilibrage par défaut dès le jour 85";
 (function(){
   function verifier(){
     try{

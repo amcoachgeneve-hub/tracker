@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "06/12 - Message de fin de programme";
+var APP_VERSION = "09/12 - Analyse 2 : bravo et IMC";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -1606,6 +1606,10 @@ var MENU_PHASES=[
   {cle:"cyclage",     num:"Phase 3", nom:"Cyclage", jours:28,
    desc:"Jours sans glucides et jours glucides bas, selon le calendrier."}
 ];
+// 🥗 Phase 4 du 90 jours : le rééquilibrage, affiché par défaut dès le jour 85
+// (les 3 phases de 28 jours sont finies). Akli, 07/12.
+var MENU_RETOUR={cle:"retour",num:"Phase 4",nom:"Rééquilibrage alimentaire",jours:28,
+  desc:"1/3 glucides · 1/3 protéines · 1/3 fibres. Le blé et les produits laitiers reviennent : c'est la phase qui garde ton résultat."};
 var MENU_RESET={cle:"14jours",num:"Reset",nom:"Reset 14 jours",jours:14,
   desc:"14 jours pour relancer la perte de poids."};
 var MENU_REEQ={cle:"reequilibrage",num:"Cadeau",nom:"Rééquilibrage alimentaire",jours:28,
@@ -1678,16 +1682,17 @@ function menuPhase(data){
   var j=menuJour(data), cum=0;
   for(var i=0;i<MENU_PHASES.length;i++){
     if(j<cum+MENU_PHASES[i].jours)
-      return {p:MENU_PHASES[i],idx:i,jour:j-cum,total:MENU_PHASES[i].jours,liste:MENU_PHASES};
+      return {p:MENU_PHASES[i],idx:i,jour:j-cum,total:MENU_PHASES[i].jours,liste:MENU_PHASES.concat([MENU_RETOUR])};
     cum+=MENU_PHASES[i].jours;
   }
+  if(j>=84)return {p:MENU_RETOUR,idx:3,jour:Math.min(j-84,27),total:28,liste:MENU_PHASES.concat([MENU_RETOUR])};
   var last=MENU_PHASES[MENU_PHASES.length-1];
   return {p:last,idx:MENU_PHASES.length-1,jour:last.jours-1,total:last.jours,liste:MENU_PHASES,fini:true};
 }
 // Déverrouillage identique à menu.html : UNLOCK_AT=[0,24,52].
 // La phase suivante s'ouvre 4 jours avant la fin de la précédente,
 // pour laisser le temps de lire les repas et de faire ses courses.
-var MENU_UNLOCK=[0,24,52];
+var MENU_UNLOCK=[0,24,52,81];
 function menuPhaseOuverte(data,i){
   var m=menuCfg(data);
   if(m.reset)return i===0;
@@ -21764,12 +21769,24 @@ function docRetourHTML(avecBouton){
     '})();<\/script>';
 }
 
-function progressReport(slug,iA,iB){
+// 📊 09/12 · La liste d'analyses vient de la même source que l'écran : fiche
+// client, fiche libre ou prospect. Avant, la progression et la carte réussite
+// lisaient toujours la fiche client : rien ne s'ouvrait pour les autres.
+function blCmpSource(slug){
+  try{
+    if(state.blLibre){var lp=blvTrouver(state.blLibre);return {bl:(lp&&lp.bilans)||[],nom:lp?blvNom(lp):""};}
+    if(state.blProspect){var LP=pipeLire(),pp=null;for(var z=0;z<LP.length;z++)if(LP[z].id===state.blProspect)pp=LP[z];
+      return {bl:(pp&&pp.bilans)||[],nom:pp?pipeNomComplet(pp):""};}
+  }catch(e){}
   var clients=lsGet("amcoach_clients",[]),cName=slug;
   for(var i=0;i<clients.length;i++){if(clients[i].slug===slug){cName=clients[i].name;break;}}
-  var bl=(lsGet("amcoach_"+slug,{})[600]||{}).list||[];
+  return {bl:(lsGet("amcoach_"+slug,{})[600]||{}).list||[],nom:cName};
+}
+function progressReport(slug,iA,iB){
+  var __src=blCmpSource(slug), cName=__src.nom||slug||"";
+  var bl=__src.bl;
   var A=bl[iA],B=bl[iB];
-  if(!A||!B)return;
+  if(!A||!B){feedback("Analyses introuvables : enregistre l\u0027analyse puis réessaie","warn");return;}
   var C=compareBilans(A,B);
   function sgn(d,goodDown){
     if(d==null)return"";
@@ -21847,12 +21864,11 @@ function progressReport(slug,iA,iB){
 
 // ═══════════ CARTE RÉUSSITE CHALLENGE (story Instagram) ═══════════
 function successCard(slug,iA,iB){
-  var clients=lsGet("amcoach_clients",[]),cName=slug;
-  for(var i=0;i<clients.length;i++){if(clients[i].slug===slug){cName=clients[i].name;break;}}
+  var __src=blCmpSource(slug), cName=__src.nom||slug||"";
   var prenom=String(cName).split(" ")[0];
-  var bl=(lsGet("amcoach_"+slug,{})[600]||{}).list||[];
+  var bl=__src.bl;
   var A=bl[iA],B=bl[iB];
-  if(!A||!B)return;
+  if(!A||!B){feedback("Analyses introuvables : enregistre l\u0027analyse puis réessaie","warn");return;}
   var C=compareBilans(A,B);
   // ─── Les 4 meilleurs résultats à afficher (toujours 4 cases) ───
   var stats=[];
@@ -21930,6 +21946,31 @@ function bilanReport(slug,idx,mode,listeAutre,nomAutre){
     return' <span style="color:'+(d<0?"var(--ok-d)":"var(--brand)")+'">('+(d>0?"+":"")+d+')</span>';
   }
   var imc=(a.poids&&a.taille)?Math.round(a.poids/Math.pow(a.taille/100,2)*10)/10:null;
+  var imcPrev=(prev&&prev.poids&&(prev.taille||a.taille))?Math.round(prev.poids/Math.pow((prev.taille||a.taille)/100,2)*10)/10:null;
+  // 🏆 09/12 · Akli : à partir de l'analyse 2, on relève ce qui a été gagné.
+  var bravoH="";
+  try{
+    if(prev){
+      var Lb=[], f1=function(x){return String(Math.round(x*10)/10).replace(".",",");};
+      var dP=parseFloat(a.poids)-parseFloat(prev.poids);
+      if(dP<0)Lb.push(["⚖️","−"+f1(-dP)+" kg depuis l'analyse "+idx+". Bravo !"]);
+      var ma=a.mesures||{}, mp=prev.mesures||{}, best=null, tot=0;
+      BILAN_MESURES.forEach(function(M){var c=parseFloat(ma[M[0]]),o=parseFloat(mp[M[0]]);
+        if(c>0&&o>0&&o-c>0){tot+=o-c;if(!best||o-c>best[1])best=[M[1],o-c];}});
+      if(best)Lb.push(["📏","Meilleure perte : "+best[0].toLowerCase()+", −"+f1(best[1])+" cm"+(tot>best[1]?" ("+f1(tot)+" cm au total)":"")+". Bravo !"]);
+      var zIdx=function(v){var z=-1;for(var i=0;i<BL_IMC_Z.length;i++){if(v>=BL_IMC_Z[i][0])z=i;}return z;};
+      if(imc&&imcPrev){
+        var z0=zIdx(imcPrev),z1=zIdx(imc);
+        if(z0>1&&z1<z0)Lb.push(["❤️","IMC : tu passes de « "+BL_IMC_Z[z0][3]+" » à « "+BL_IMC_Z[z1][3]+" » ("+f1(imcPrev)+" → "+f1(imc)+"). Un chemin incroyable pour ta santé."]);
+        else if(imc<imcPrev)Lb.push(["❤️","IMC : "+f1(imcPrev)+" → "+f1(imc)+", −"+f1(imcPrev-imc)+" point"+(imcPrev-imc>=2?"s":"")+"."]);
+      }
+      if(Lb.length){
+        bravoH='<div style="background:#EAF8EF;border:1.5px solid #2FBF71;border-radius:14px;padding:12px 14px;margin:4px 0 12px;break-inside:avoid">'+
+          '<div style="font-weight:900;font-size:14px;color:#17834A;margin-bottom:6px">🏆 Bravo '+esc(String(a.prenom||cName||"").split(" ")[0])+'</div>'+
+          Lb.map(function(r){return '<div style="display:flex;gap:8px;font-size:12.5px;font-weight:700;line-height:1.45;margin-top:5px"><span>'+r[0]+'</span><span>'+esc(r[1])+'</span></div>';}).join("")+'</div>';
+      }
+    }
+  }catch(e){bravoH="";}
   var css='*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:var(--ink);padding:22px 18px 70px;line-height:1.55;font-size:13px}'+
     '.brand{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:900;font-size:12px;letter-spacing:3px;text-transform:uppercase}'+
     '.bar{width:5px;height:18px;border-radius:3px;display:inline-block}.br{background:var(--brand)}.bb{background:var(--brand2)}'+
@@ -21952,10 +21993,11 @@ function bilanReport(slug,idx,mode,listeAutre,nomAutre){
     '<button onclick="window.close();setTimeout(function(){if(history.length>1)history.back();},250)" style="position:fixed;top:10px;right:10px;z-index:999;background:var(--ink);color:#fff;border:0;border-radius:18px;padding:8px 14px;font-weight:800;font-size:12px">✕</button>'+
     '<div class="brand"><span class="bar br"></span><span>AM Coach Genève</span><span class="bar bb"></span></div>'+
     '<div class="sub">Analyse '+(idx+1)+' · '+esc(a.date||"")+' · '+esc(cName)+(prev?' · évolution vs analyse '+idx:'')+(isClient?'':' · version complète')+'</div>'+
+    bravoH+
     '<h2>Composition corporelle</h2><div class="grid2">'+
     '<div class="kv"><span>Âge</span><strong>'+(a.age||"—")+'</strong></div>'+
     '<div class="kv"><span>Poids</span><strong>'+(a.poids||"—")+' kg'+(prev?dv(a.poids,prev.poids):'')+'</strong></div>'+
-    '<div class="kv"><span>IMC</span><strong>'+(imc?blValCol("imc",imc,sxR,String(imc).replace(".",",")):"—")+'</strong></div>'+
+    '<div class="kv"><span>IMC</span><strong>'+(imc?blValCol("imc",imc,sxR,String(imc).replace(".",",")):"—")+(prev&&imcPrev&&imc!==imcPrev?(function(){var d=Math.round((imc-imcPrev)*10)/10;return ' <span style="color:'+(d<0?"var(--ok-d)":"var(--brand)")+'">('+(d<0?"−":"+")+String(Math.abs(d)).replace(".",",")+' pt)</span>';})():'')+'</strong></div>'+
     '<div class="kv"><span>% Masse grasse</span><strong>'+(a.mg?blValCol("mg",a.mg,sxR,a.mg+' %'):"— %")+(prev?dv(a.mg,prev.mg):'')+'</strong></div>'+
     '<div class="kv"><span>% Masse musculaire</span><strong>'+(a.mm||"—")+' %'+(prev?dv(a.mm,prev.mm):'')+'</strong></div>'+
     '<div class="kv"><span>Graisse viscérale</span><strong>'+(a.gv?blValCol("gv",a.gv,sxR,String(a.gv)):"—")+(prev?dv(a.gv,prev.gv):'')+'</strong></div>'+

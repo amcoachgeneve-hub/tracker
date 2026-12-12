@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "09/12 - Stats : fin au jour du diplôme";
+var APP_VERSION = "12/12 - Carte réseaux sans nombre de clients";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -18586,6 +18586,8 @@ function coachAnalytics(){
     var n=0,elig=0;
     for(var j=0;j<out.clients.length;j++){
       var cc=out.clients[j];
+      // Programme fini au jour du diplôme : il compte pour tous les paliers de sa durée.
+      if(cc.statut==="fini"&&cc.duree>=seuils[s2]){elig++;n++;continue;}
       if(cc.jour>=seuils[s2]){elig++;if(cc.dernier>=seuils[s2])n++;}
     }
     out.paliers.push({j:seuils[s2],atteint:n,eligibles:elig,
@@ -18675,12 +18677,14 @@ function viewCoachStats(){
     '<div class="kpi-card" style="background:var(--soft2)"><div class="kpi-val">'+(A.remplMoy!=null?A.remplMoy:0)+'%</div><div class="kpi-lbl">assiduité moyenne</div></div></div>'+
     (A.tauxObj!=null?'<div style="margin-top:12px;background:var(--soft2);border-radius:14px;padding:14px">'+
       '<div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:9px">'+
-      '<span style="font-size:12.5px;font-weight:800">🎯 Objectifs de poids atteints</span>'+
-      '<span style="font-size:20px;font-weight:900;color:'+gaugeCol(A.tauxObj)+'">'+A.tauxObj+'%</span></div>'+
+      // 09/12 · Akli : en grand, la progression moyenne vers la cible (113 %),
+      // le « 1 sur 2 atteints » passe en détail.
+      '<span style="font-size:12.5px;font-weight:800">🎯 Objectif de poids : réalisé en moyenne</span>'+
+      '<span style="font-size:20px;font-weight:900;color:'+gaugeCol(Math.min(100,A.objPctMoy||0))+'">'+A.objPctMoy+'%</span></div>'+
       '<div style="height:10px;border-radius:100px;background:var(--card);overflow:hidden">'+
-      '<div style="height:100%;width:'+A.tauxObj+'%;background:'+gaugeCol(A.tauxObj)+';border-radius:100px"></div></div>'+
+      '<div style="height:100%;width:'+Math.min(100,A.objPctMoy||0)+'%;background:'+gaugeCol(Math.min(100,A.objPctMoy||0))+';border-radius:100px"></div></div>'+
       '<div style="font-size:11.5px;color:var(--mute);font-weight:700;margin-top:8px">'+
-      A.objAtteints+' sur '+A.objTotal+' évalué'+(A.objTotal>1?'s':'')+' au bilan final · progression moyenne '+A.objPctMoy+' % de la cible'+
+      A.objPctMoy+' % de la cible en moyenne · '+A.objAtteints+' sur '+A.objTotal+' ont atteint ou dépassé leur cible au bilan final'+
       (A.bonusTotal>0?' · '+A.bonusTotal+' kg de bonus':'')+'</div></div>':'')+
     (A.enAttente?'<div style="margin-top:10px;background:var(--soft2);border-radius:12px;padding:11px 13px;font-size:12px;color:var(--mute);font-weight:700;line-height:1.5">⏳ '+
       A.enAttente+' client'+(A.enAttente>1?'s ont':' a')+' un objectif fixé mais pas encore de bilan final — '+(A.enAttente>1?'ils ne comptent':'il ne compte')+' pas encore dans les résultats.</div>':'')+
@@ -22581,14 +22585,14 @@ function bindCoach(){
         var t=[];
         // Akli : le poids perdu au total parle plus que les jours d'affilée.
         if(A.kgTotal>0)t.push([String(Math.round(A.kgTotal*10)/10).replace(".",","),"kg perdus au total"]);
-        if(A.remplMoy!=null&&A.remplMoy>0)t.push([A.remplMoy+"%","d'assiduité"]);
+        if(A.remplMoy!=null&&A.remplMoy>0)t.push([String(A.remplMoy).replace(".",",")+"%","d'assiduité"]);
         // Akli : moyenne PAR MOIS, séparée femmes / hommes.
         if(A.moisF!=null&&A.moisF>0)t.push([String(A.moisF).replace(".",","),"kg / mois · femmes"]);
         if(A.moisH!=null&&A.moisH>0)t.push([String(A.moisH).replace(".",","),"kg / mois · hommes"]);
         if(A.moisF==null&&A.moisH==null&&A.perteMoy!=null&&A.perteMoy>0)t.push([String(A.perteMoy).replace(".",","),"kg perdus en moyenne"]);
         if(A.joues&&A.tauxFin>0)t.push([A.tauxFin+"%","vont au bout"]);
-        if(A.tauxObj!=null&&A.tauxObj>0)t.push([A.tauxObj+"%","objectifs atteints"]);
-        if(A.total>=4)t.push([A.total,"clients accompagnés"]);
+        /* 09/12 · Akli : pas d'objectif sur la carte réseaux */
+        /* 12/12 · Akli : pas encore le nombre de clients (appli récente) */
         if(!t.length)return '<div style="text-align:center;color:#8A96A3;font-size:13px;line-height:1.7;padding:20px 0">Pas encore assez de recul<br>pour publier des chiffres.</div>';
         var n=Math.min(t.length,6),g='<div class="grid">';
         for(var i=0;i<n;i++)g+=bloc(t[i][0],t[i][1],i,n);
@@ -22606,7 +22610,7 @@ function bindCoach(){
     var m="📊 *AM Coach Genève — mes résultats*\n\n"+
       "👥 "+A.total+" client"+(A.total>1?"s":"")+" accompagnés\n"+
       "🎓 "+A.finis+" programme"+(A.finis>1?"s":"")+" mené"+(A.finis>1?"s":"")+" à terme"+(A.joues?" ("+A.tauxFin+" %)":"")+"\n"+
-      (A.tauxObj!=null?"🎯 "+A.tauxObj+" % d'objectifs de poids atteints ("+A.objAtteints+"/"+A.objTotal+")\n":"")+
+      (A.objPctMoy!=null?"🎯 "+A.objPctMoy+" % de l'objectif de poids réalisé en moyenne\n":"")+
       (A.kgTotal>0?"⚖️ "+(Math.round(A.kgTotal*10)/10)+" kg perdus au total\n":"")+
       (A.moisF!=null?"📉 Femmes : "+A.moisF+" kg perdus par mois en moyenne\n":"")+
       (A.moisH!=null?"📉 Hommes : "+A.moisH+" kg perdus par mois en moyenne\n":"")+

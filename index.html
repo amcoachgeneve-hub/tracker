@@ -1360,7 +1360,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "12/12 - Carte réseaux sans nombre de clients";
+var APP_VERSION = "12/12 - Carte stats sans kg total";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -18294,6 +18294,7 @@ function viewCoachDetail(){
     }
     h+='</div>'+
       '<button id="cd-wa" style="width:100%;padding:12px 0;border-radius:10px;border:none;background:#25D366;color:#fff;font-weight:900;font-size:13px">💬 Envoyer le résumé sur WhatsApp</button>'+
+      '<button id="cd-carte" style="width:100%;margin-top:8px;padding:12px 0;border-radius:10px;border:none;background:linear-gradient(135deg,#111827,#1E3A8A);color:#F5C451;font-weight:900;font-size:13px">🏆 Carte réussite (story)</button>'+
       '<div style="font-size:10.5px;color:var(--mute);margin-top:7px;line-height:1.5">Le bouton J30 ouvre le rapport complet : Partager ↑ → Imprimer → Enregistrer en PDF.</div>'+
       '</div>';
   })();
@@ -22028,17 +22029,61 @@ function carte3dDessin(cv,D,fini){
     var s=b.s, num=s.num, un=s.un, fs=b.fs;
     g.font="900 "+fs+"px "+F; var wn=g.measureText(num).width; g.font="900 "+Math.round(fs*0.6)+"px "+F; var wu=g.measureText(un).width;
     while(wn+wu+16>b.w-110&&fs>80){fs-=8;g.font="900 "+fs+"px "+F;wn=g.measureText(num).width;g.font="900 "+Math.round(fs*0.6)+"px "+F;wu=g.measureText(un).width;}
-    var tx=b.x+(b.w-(wn+wu+16))/2, ty=s.lab?(b.y+b.h-100):(b.y+b.h*0.5+fs*0.34);
+    var tx=b.x+(b.w-(wn+wu+16))/2, ty=s.lab?(b.y+b.h-118):(b.y+b.h*0.5+fs*0.34);
     function txt(dx,dy,col){g.fillStyle=col;g.textAlign="left";g.font="900 "+fs+"px "+F;g.fillText(num,tx+dx,ty+dy);g.font="900 "+Math.round(fs*0.6)+"px "+F;g.fillText(un,tx+wn+16+dx,ty+dy);}
     for(var e=16;e>0;e--){var c=Math.round(28+ (16-e)*3.2); txt(-e*0.9,e*0.75,"rgb("+Math.round(c*0.45)+","+Math.round(c*1.6)+","+Math.round(c*0.3)+")");}
     g.save(); g.shadowColor="rgba(124,255,58,.75)"; g.shadowBlur=38; txt(0,0,"#78F53A"); g.restore();
     var tg=g.createLinearGradient(0,ty-fs*0.75,0,ty); tg.addColorStop(0,"#C8FF7A"); tg.addColorStop(0.55,"#7CF53C"); tg.addColorStop(1,"#55D21F"); txt(0,0,tg);
     // Libellé
-    if(s.lab){g.textAlign="center"; g.font="700 34px "+F; g.fillStyle="rgba(229,231,235,.85)"; spaced(s.lab.toUpperCase(),b.x+b.w/2,b.y+b.h-34,5);}
+    if(s.lab){g.textAlign="center"; g.font="700 34px "+F; g.fillStyle="rgba(229,231,235,.85)"; spaced(s.lab.toUpperCase(),b.x+b.w/2,b.y+b.h-30,5);}
     g.textAlign="center";
   }
 }
 
+// 🏆 Ouvre la carte réussite 3D (coach) à partir des données D.
+function carte3dOuvrir(D,prenom){
+    var h3='<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Réussite '+esc(prenom)+'</title><style>'+themeCSS()+
+      'body{margin:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:18px;box-sizing:border-box;font-family:-apple-system,sans-serif}'+
+      '#c3{width:100%;max-width:380px;border-radius:22px;display:block;box-shadow:0 0 0 1px rgba(255,255,255,.08)}'+
+      '.ig{display:block;width:100%;max-width:380px;margin-top:12px;padding:14px 0;border-radius:12px;border:0;background:linear-gradient(45deg,#F58529,#DD2A7B,#8134AF);color:#fff;font-weight:900;font-size:14px;text-align:center;cursor:pointer}'+
+      '.hint{color:var(--mute);font-size:12px;text-align:center;margin-top:14px;line-height:1.6}'+
+      '</style></head><body><button onclick=\'window.close();setTimeout(function(){if(history.length>1)history.back();},250)\' style=\'position:fixed;top:12px;right:12px;z-index:999;background:#1F2937;color:#fff;border:0;border-radius:20px;padding:9px 16px;font-weight:800;font-size:14px\'>✕ Fermer</button>'+
+      '<img id="c3" alt="Carte réussite"/>'+
+      '<button class="ig" id="ig-share">📸 Partager en story</button>'+
+      '<div class="hint" id="ig-hint">Touche le bouton, choisis <b>Instagram</b> puis <b>Story</b> 🔥</div>'+
+      '<script>'+carte3dDessin.toString()+
+      '(function(){var D='+JSON.stringify(D).replace(/</g,"\\u003c")+';var cv=document.createElement("canvas");'+
+      'carte3dDessin(cv,D,function(){document.getElementById("c3").src=cv.toDataURL("image/png");});'+
+      'document.getElementById("ig-share").addEventListener("click",function(){var btn=this;cv.toBlob(function(bl){var f=new File([bl],"reussite-challenge.png",{type:"image/png"});'+
+      'if(navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share){navigator.share({files:[f]}).catch(function(){});return;}'+
+      'var a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();'+
+      'document.getElementById("ig-hint").innerHTML="Image enregistrée : ouvre Instagram Story et ajoute-la depuis ta galerie 🔥";},"image/png");});'+
+      '})();<\/script>'+docRetourHTML(false)+'</body></html>';
+    var w3=window.open("","_blank");
+    if(w3){w3.document.write(h3);w3.document.close();}
+}
+// 🏆 12/12 · Akli : carte réussite depuis la fiche client, même sans bilans.
+// Avec 2 analyses : poids + meilleure perte en cm (comme dans les bilans).
+// Sans analyses : poids de l'appli (départ → dernière pesée) + assiduité.
+function carteReussiteClient(slug){
+  var all=lsGet("amcoach_"+slug,{}), L=((all[600]||{}).list)||[];
+  var clients=lsGet("amcoach_clients",[]), cName=slug;
+  for(var i=0;i<clients.length;i++)if(clients[i].slug===slug)cName=clients[i].name;
+  if(L.length>=2){var sv={b:state.blLibre,p:state.blProspect};state.blLibre=null;state.blProspect=null;
+    try{state.coachDetail=slug;successCard(slug,0,L.length-1);}finally{state.blLibre=sv.b;state.blProspect=sv.p;}return;}
+  var __cs="";for(var j0=0;j0<clients.length;j0++)if(clients[j0].slug===slug)__cs=clients[j0].start_date||"";
+  var st=lsGetStr("amcoach_start_"+slug)||__cs, pb=progBase(st,all), t90=getToday90(st), fin=Math.min(t90,pb-1+progDecal(all));
+  var dep=null,der=null,rem=0;
+  try{var pd=poidsDepart(all,st);if(pd)dep=pd.v;}catch(e){}
+  for(var k=0;k<=fin;k++){var d=all[k]||{};if(Object.keys(d).length)rem++;var w=parseFloat(String(d.poids||"").replace(",","."));if(w>20&&w<400){if(dep==null)dep=w;der=w;}}
+  if(dep==null||der==null||der>=dep){feedback("Pas encore de perte de poids à mettre en avant pour ce client","warn");return;}
+  var kg=Math.round((dep-der)*10)/10, ass=Math.round(rem/Math.max(1,fin+1)*100);
+  var prenom=String(cName||"").split(" ")[0]||cName;
+  var D={prenom:prenom,challenge:pb<=14?"Reset 14 jours":(pb<=42?"Challenge 6 semaines":"Challenge 90 jours"),
+    logo:"data:image/png;base64,"+AM_LOGO_B64,trophee:"data:image/png;base64,"+AM_TROPHEE_B64,
+    stats:[{num:"−"+String(kg).replace(".",","),un:"kg",lab:"sur la balance"},{num:String(ass),un:"%",lab:"d'assiduité"}]};
+  carte3dOuvrir(D,prenom);
+}
 function successCard(slug,iA,iB){
   var __src=blCmpSource(slug), cName=__src.nom||slug||"";
   var prenom=String(cName).split(" ")[0];
@@ -22116,25 +22161,7 @@ function successCard(slug,iA,iB){
       logo:"data:image/png;base64,"+AM_LOGO_B64,trophee:"data:image/png;base64,"+AM_TROPHEE_B64,
       stats:stats.map(function(st){var isCm=/cm$/.test(st.n),v=String(st.n).replace("-","−"),m=v.match(/^(.*?)\s*(kg|cm)$/);
         return {num:m?m[1]:v,un:m?m[2]:"",lab:isCm?zoneLab(st.l):st.l};})};
-    var h3='<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Réussite '+esc(prenom)+'</title><style>'+themeCSS()+
-      'body{margin:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:18px;box-sizing:border-box;font-family:-apple-system,sans-serif}'+
-      '#c3{width:100%;max-width:380px;border-radius:22px;display:block;box-shadow:0 0 0 1px rgba(255,255,255,.08)}'+
-      '.ig{display:block;width:100%;max-width:380px;margin-top:12px;padding:14px 0;border-radius:12px;border:0;background:linear-gradient(45deg,#F58529,#DD2A7B,#8134AF);color:#fff;font-weight:900;font-size:14px;text-align:center;cursor:pointer}'+
-      '.hint{color:var(--mute);font-size:12px;text-align:center;margin-top:14px;line-height:1.6}'+
-      '</style></head><body><button onclick=\'window.close();setTimeout(function(){if(history.length>1)history.back();},250)\' style=\'position:fixed;top:12px;right:12px;z-index:999;background:#1F2937;color:#fff;border:0;border-radius:20px;padding:9px 16px;font-weight:800;font-size:14px\'>✕ Fermer</button>'+
-      '<img id="c3" alt="Carte réussite"/>'+
-      '<button class="ig" id="ig-share">📸 Partager en story</button>'+
-      '<div class="hint" id="ig-hint">Touche le bouton, choisis <b>Instagram</b> puis <b>Story</b> 🔥</div>'+
-      '<script>'+carte3dDessin.toString()+
-      '(function(){var D='+JSON.stringify(D).replace(/</g,"\\u003c")+';var cv=document.createElement("canvas");'+
-      'carte3dDessin(cv,D,function(){document.getElementById("c3").src=cv.toDataURL("image/png");});'+
-      'document.getElementById("ig-share").addEventListener("click",function(){var btn=this;cv.toBlob(function(bl){var f=new File([bl],"reussite-challenge.png",{type:"image/png"});'+
-      'if(navigator.canShare&&navigator.canShare({files:[f]})&&navigator.share){navigator.share({files:[f]}).catch(function(){});return;}'+
-      'var a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();'+
-      'document.getElementById("ig-hint").innerHTML="Image enregistrée : ouvre Instagram Story et ajoute-la depuis ta galerie 🔥";},"image/png");});'+
-      '})();<\/script>'+docRetourHTML(false)+'</body></html>';
-    var w3=window.open("","_blank");
-    if(w3){w3.document.write(h3);w3.document.close();}
+    carte3dOuvrir(D,prenom);
     return;
   }
   var html='<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Réussite '+esc(prenom)+'</title><style>'+themeCSS()+
@@ -22584,7 +22611,7 @@ function bindCoach(){
       (function(){
         var t=[];
         // Akli : le poids perdu au total parle plus que les jours d'affilée.
-        if(A.kgTotal>0)t.push([String(Math.round(A.kgTotal*10)/10).replace(".",","),"kg perdus au total"]);
+        /* 12/12 · Akli : pas le total de kg sur la carte (peu de clients pour l'instant) */
         if(A.remplMoy!=null&&A.remplMoy>0)t.push([String(A.remplMoy).replace(".",",")+"%","d'assiduité"]);
         // Akli : moyenne PAR MOIS, séparée femmes / hommes.
         if(A.moisF!=null&&A.moisF>0)t.push([String(A.moisF).replace(".",","),"kg / mois · femmes"]);
@@ -23692,6 +23719,8 @@ function bindCoach(){
   });
 
   // 📄 Rapport client (côté coach)
+  var cdc=document.getElementById("cd-carte");
+  if(cdc)cdc.addEventListener("click",function(){carteReussiteClient(state.coachDetail);});
   var raps=document.querySelectorAll(".cd-rap");
   for(var rp=0;rp<raps.length;rp++){
     raps[rp].addEventListener("click",function(){

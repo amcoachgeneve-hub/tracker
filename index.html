@@ -446,7 +446,10 @@
 .act-badge{position:absolute;top:-6px;right:-6px;background:#e74c3c;color:#fff;border-radius:10px;
   padding:4px 8px;text-align:center;font-size:12px;font-weight:900;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .act-badge small{display:block;font-size:7.5px;font-weight:800;letter-spacing:.4px;margin-top:2px;text-transform:uppercase}
-.cli-row{display:flex;align-items:center;border-top:1px solid var(--line)}
+.cli-row{display:flex;align-items:center;border-top:1px solid var(--line);position:relative;overflow:hidden}
+.cli-glisse{display:flex;align-items:center;flex:1;min-width:0;background:var(--card);position:relative;z-index:1;transition:transform .22s ease;touch-action:pan-y}
+.cli-glisse.ouvert{transform:translateX(-92px)}
+.cli-pause{position:absolute;right:0;top:0;bottom:0;width:88px;border:0;border-radius:14px 0 0 14px;background:linear-gradient(135deg,#F59E0B,#EA8A1A);color:#fff;font-weight:900;font-size:12px;line-height:1.3;z-index:0;cursor:pointer}
 .cli-main{flex:1;min-width:0;display:flex;align-items:center;gap:11px;text-align:left;background:none;border:0;padding:12px 0}
 .cli-av{flex:0 0 auto;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   color:#fff;font-weight:900;font-size:13px;letter-spacing:.3px}
@@ -1360,7 +1363,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "12/12 - Carte stats : montagne d'Akli";
+var APP_VERSION = "13/12 - Glisser pour mettre en pause";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -20155,7 +20158,8 @@ function viewCoachDash(){
       var waBtn=(o.etat==="rouge"||o.etat==="orange")
         ? '<button class="pouls-wa" data-n="'+esc(o.nom)+'" data-m="'+esc(o.motif)+'" data-j="'+o.jour+'" title="Relancer sur WhatsApp" style="flex:0 0 auto;background:none;border:0;padding:11px 2px 11px 8px;font-size:16px;cursor:pointer">💬</button>'
         : '';
-      lignes+='<div class="cli-row">'+
+      // ⏸ 13/12 · Akli : glisser la ligne vers la gauche → bouton « Pause ».
+      lignes+='<div class="cli-row"><button class="cli-pause" data-s="'+esc(o.slug)+'" data-n="'+esc(o.nom)+'">⏸<br>Pause</button><div class="cli-glisse">'+
         '<button class="pouls-go cli-main" data-s="'+o.slug+'">'+
         '<span class="cli-av" style="background:'+C.pastel+';color:'+C.c+'">'+esc((o.nom||"?").slice(0,2).toUpperCase())+'</span>'+
         '<span class="cli-mid">'+
@@ -20171,7 +20175,7 @@ function viewCoachDash(){
             '<span class="cli-jour">J'+o.jour+'/'+o.duree+'</span></span>'+
             '<span class="cli-bar"><span style="width:'+Math.max(2,Math.min(100,o.assidu))+'%;background:'+gaugeCol(o.assidu)+'"></span></span>'+
             '</span>')+
-        '</button>'+waBtn+'</div>';
+        '</button>'+waBtn+'</div></div>';
     }
     var resume='';
     ["rouge","orange","vert","fini"].forEach(function(k){
@@ -22564,6 +22568,28 @@ function bindCoach(){
     if(!confirm("Refuser pour l'instant ? Le client pourra redemander plus tard."))return;
     coachSaveSlot(sl,533,{demande:null,ok:null,refus:isoLocal()});
     render();
+  });
+  // ⏸ Glisser une ligne de « Mes clients » vers la gauche : bouton Pause.
+  var gls=document.querySelectorAll(".cli-glisse");
+  for(var gi=0;gi<gls.length;gi++)(function(el){
+    var x0=0,y0=0,dx=0,suit=false,ouv=false;
+    el.addEventListener("touchstart",function(e){var t=e.touches[0];x0=t.clientX;y0=t.clientY;dx=0;suit=null;ouv=el.classList.contains("ouvert");el.style.transition="none";},{passive:true});
+    el.addEventListener("touchmove",function(e){var t=e.touches[0],ddx=t.clientX-x0,ddy=t.clientY-y0;
+      if(suit===null){if(Math.abs(ddx)<8&&Math.abs(ddy)<8)return;suit=Math.abs(ddx)>Math.abs(ddy);}
+      if(!suit)return; dx=ddx; var b=(ouv?-92:0)+dx; b=Math.max(-110,Math.min(0,b)); el.style.transform="translateX("+b+"px)";},{passive:true});
+    el.addEventListener("touchend",function(){el.style.transition="";el.style.transform="";
+      if(!suit)return; var fin=(ouv?-92:0)+dx;
+      document.querySelectorAll(".cli-glisse.ouvert").forEach(function(o){if(o!==el)o.classList.remove("ouvert");});
+      if(fin<-46)el.classList.add("ouvert"); else el.classList.remove("ouvert");
+      el.__glisse=Math.abs(dx)>8; setTimeout(function(){el.__glisse=false;},350);});
+    // Un appui pendant un glissement n'ouvre pas la fiche
+    el.addEventListener("click",function(e){if(el.__glisse||el.classList.contains("ouvert")){e.stopPropagation();e.preventDefault();el.classList.remove("ouvert");}},true);
+  })(gls[gi]);
+  var cps=document.querySelectorAll(".cli-pause");
+  for(var cp=0;cp<cps.length;cp++)cps[cp].addEventListener("click",function(){
+    var slug=this.getAttribute("data-s"), nom=this.getAttribute("data-n")||"ce client";
+    if(!confirm("Mettre "+nom+" en pause ?\n\nIl sort de « Mes clients » et passe dans le tiroir du bas. Rien n'est supprimé, tu peux le réactiver quand tu veux."))return;
+    archBascule(slug); feedback("⏸ "+nom+" en pause","ok"); render();
   });
   // 🚦 Ouvrir une fiche depuis le pouls
   var pgo=document.querySelectorAll(".pouls-go");

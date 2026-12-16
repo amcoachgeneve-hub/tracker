@@ -1363,7 +1363,7 @@ var DAY_SHORT=["L","M","M","J","V","S","D"];
 // 🏷️ Version affichée en bas de l'accueil. Sert à trancher en une seconde
 // la question « est-ce que j'ai bien la dernière version ? » — sans ça,
 // impossible de distinguer un bug d'un fichier pas rechargé.
-var APP_VERSION = "13/12 - Glisser pour mettre en pause";
+var APP_VERSION = "16/12 - Objectif stabilisation";
 try{console.log("DISCIPLINE 90 — version "+APP_VERSION);}catch(e){}
 // 22/11 · couleurs FIXES, jamais celles du thème : « KO » prenait la couleur
 // du client (vert pour un thème vert) au lieu du rouge.
@@ -1674,6 +1674,10 @@ function menuPhase(data){
     var MC=menuCourtDef(data), jM=menuJour(data);
     if(progReeq(data)&&MC===MENU_RESET&&jM>=14)
       return {p:MENU_REEQ,idx:1,jour:Math.min(jM-14,27),total:28,liste:[MENU_RESET,MENU_REEQ]};
+    // 🎁 16/12 : accès bonus après un Reset 14 j ou un 6 semaines → rééquilibrage.
+    var __bo=progBonus(data)||bonusAuto((data||getAllData())[504],menuDepartDe(data)), __fp=MC.jours+progDecal(data);
+    if(__bo&&jM>=__fp)
+      return {p:MENU_REEQ,idx:1,jour:Math.min(jM-__fp,27),total:28,liste:[MC,MENU_REEQ]};
     return {p:MC,idx:0,jour:Math.min(jM,MC.jours-1),total:MC.jours,liste:[MC]};
   }
   if(m.phaseForcee){
@@ -2727,9 +2731,22 @@ function poidsDernier(allData,avant){
 // ⏳ 29/11 · Akli : « mets J+2 quand même ». Reset 14 jours sans rééquilibrage :
 // l'accès reste ouvert 2 jours après la fin, le temps de l'appel et de valider.
 var RESET_GRACE=2;
+// 🎁 16/12 · Akli : rééquilibrage offert d'office après le programme.
+// Reset 14 jours et 6 semaines → 14 jours, 90 jours → 28 jours. Ces jours
+// s'ajoutent à la date de fin sans changer le programme, le diplôme ni les
+// stats. Un bonus réglé à la main par le coach (acc.bonus, même 0) remplace
+// ce bonus automatique.
+function bonusAuto(acc,start){
+  if(!acc||!acc.end||!start||acc.reeq||acc.reeqNon||acc.bonus!=null)return 0;
+  var n=Math.round((new Date(acc.end+"T12:00:00")-new Date(String(start).slice(0,10)+"T12:00:00"))/864e5)+1;
+  var dc=parseInt(acc.decal,10);if(dc>0&&dc<30)n-=dc;
+  return n<=42?14:28;
+}
 function accFinReelle(acc,start){
   if(!acc||!acc.end)return acc&&acc.end;
   if(acc.reeq||!start)return acc.end;
+  var __ba=bonusAuto(acc,start);
+  if(__ba){var eb=new Date(acc.end+"T12:00:00");eb.setDate(eb.getDate()+__ba);return isoLocal(eb);}
   var d=Math.round((new Date(acc.end+"T12:00:00")-new Date(String(start).slice(0,10)+"T12:00:00"))/864e5)+1;
   if(d>14)return acc.end;
   var e=new Date(acc.end+"T12:00:00");e.setDate(e.getDate()+RESET_GRACE);return isoLocal(e);
@@ -3196,8 +3213,39 @@ function gcalLink(task,dateStr,hour){
 // Quel objectif est en cours : celui du mois (90 jours), celui du programme
 // court, ou — après un Reset — celui du rééquilibrage (slot 104), qui repart
 // de zéro au jour 15. Le diplôme du Reset reste, l'objectif est neuf.
+// 🏔️ 16/12 · Akli : STABILISATION. Challenge fini, le client passe au
+// rééquilibrage offert : la montagne affiche « Objectif stabilisation », il
+// fixe un nouveau poids d'objectif (slot 104) et se pèse (slot 105, pesées
+// datées) pour revoir sa progression. Le programme et ses stats ne bougent pas.
+function joursBruts(start){
+  if(!start)return 0;
+  var ds=String(start).slice(0,10).split("-"),n=new Date();
+  return Math.max(0,Math.round((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-Date.UTC(+ds[0],(+ds[1]||1)-1,+ds[2]||1))/864e5));
+}
+function finProgIdx(start,data){return progLen(start,data)+progDecal(data);}
+function bonusJours(data,start){return progBonus(data)||bonusAuto((data||{})[504],start);}
+function enStabilisation(data,start){
+  try{
+    data=data||getAllData();
+    if(!start||progReeq(data)||!bonusJours(data,start))return false;
+    return joursBruts(start)>=finProgIdx(start,data);
+  }catch(e){return false;}
+}
+function poidsStab(data){
+  var p=((data||{})[105]&&data[105].p)||{}, k=Object.keys(p).sort();
+  for(var i=k.length-1;i>=0;i--){var v=parseFloat(String(p[k[i]]).replace(",","."));if(v>=30&&v<=300)return {d:k[i],v:v};}
+  return null;
+}
+// Poids de départ et poids actuel de la montagne pendant le rééquilibrage.
+function stabPoids(allData,start,t90){
+  var fi=progReeq(allData)?13:Math.min(89,finProgIdx(start,allData)-1), dep=null;
+  for(var wr=fi;wr>=0;wr--){if(allData[wr]&&allData[wr].poids){var w=parseFloat(String(allData[wr].poids).replace(",","."));if(!isNaN(w)){dep=w;break;}}}
+  var ps=enStabilisation(allData,start)?poidsStab(allData):null;
+  return {dep:dep,cur:ps?ps.v:null,quand:ps?ps.d:null};
+}
 function goalMois(allData,start,today90){
   try{
+    if(enStabilisation(allData,start))return 4;
     if(progReeq(allData)&&today90>=14)return 4;
     if((progLen(start,allData)||90)<90)return 1;
   }catch(e){}
@@ -6644,7 +6692,7 @@ function progLen(start,data){
   // getAllData() rendrait celles du coach et annoncerait 90 pour tout le monde.
   var acc=(data||getAllData())[504]||{};
   var pd=90;
-  if(acc.end&&start){var d=Math.floor((new Date(acc.end)-new Date(start))/86400000)+1-progDecal(data);if(d>0&&d<90)pd=d;}
+  if(acc.end&&start){var d=Math.floor((new Date(acc.end)-new Date(start))/86400000)+1-progDecal(data)-progBonus(data);if(d>0&&d<90)pd=d;}
   // Une fin d'accès mal saisie (11 jours au lieu de 14) ne crée pas un
   // « Reset 11 jours » : un programme court dure au moins 14 jours.
   if(pd<14)pd=14;
@@ -6654,6 +6702,10 @@ function progLen(start,data){
 // Le calendrier dure alors 42 jours, mais le programme reste un Reset.
 // ⏩ DÉCALAGE (Akli, 06/12) : jours ajoutés à la fin sans changer la nature du
 // programme. Léo : 6 semaines + 3 jours, fin et diplôme le mercredi.
+// 🎁 16/12 · ACCÈS BONUS : jours d'accès offerts APRÈS le programme (ex.
+// rééquilibrage pour Léo). Ils prolongent la date de fin sans changer la
+// durée du programme, le diplôme ni les stats.
+function progBonus(data){var a=(data||getAllData())[504]||{};var n=parseInt(a.bonus,10);return n>0&&n<120?n:0;}
 function progDecal(data){var a=(data||getAllData())[504]||{};var n=parseInt(a.decal,10);return n>0&&n<30?n:0;}
 function progReeq(data){var a=(data||getAllData())[504]||{};return !!a.reeq;}
 function progBase(start,data){var n=progLen(start,data);return progReeq(data)?14:n;}
@@ -8342,11 +8394,14 @@ function viewCalendar(name,start){
   var goal=getGoal(allData,month);
   var curW=latestWeight(allData,today90);
   var phaseReeq=(month===4);
+  var stabOn=enStabilisation(allData,start), SP=phaseReeq?stabPoids(allData,start,today90):null;
+  if(SP&&SP.cur!=null)curW=SP.cur;
   // Pendant le rééquilibrage, on compte SES jours : « Jour 1 sur 28 », pas
   // « Jour 15 » d'un programme de 42 jours qui ne veut rien dire pour elle.
   var jAff=phaseReeq?today90-13:Math.min(today90+1,progB), durAff=phaseReeq?28:progB;
+  if(stabOn){var __bj=bonusJours(allData,start);jAff=Math.min(joursBruts(start)-finProgIdx(start,allData)+1,__bj);durAff=__bj;daysLeft=Math.max(0,__bj-jAff);}
   // Libellé de la carte objectif (la version précédente se référençait elle-même → « undefined »).
-  var objLib=phaseReeq?'Objectif rééquilibrage':(shortProg?'Objectif '+progB+' jours':'Objectif du mois '+month);
+  var objLib=phaseReeq?'Objectif stabilisation':(shortProg?'Objectif '+progB+' jours':'Objectif du mois '+month);
 
   var ppImg=photoProfil();
   var __cc=clientCouleur(allData)||(clientTheme(allData)==="h"?"bleu":"rose");
@@ -8355,8 +8410,8 @@ function viewCalendar(name,start){
     '<button id="pp-btn" class="pp-btn" title="Ma photo de profil">'+(ppImg?'<img src="'+ppImg+'" alt=""/>':'<span>📷</span>')+'</button>'+
     '<input id="pp-file" type="file" accept="image/*" style="display:none"/>'+
     '<div class="hdr-brand"><div class="bar bar-r"></div>'+
-    '<span class="hdr-title">'+(reeqOn&&today90>=14?'RÉÉQUILIBRAGE':progB<=14?'RESET 14 JOURS':progB<=42?'6 SEMAINES':'DISCIPLINE 90')+'</span><div class="bar bar-b"></div></div>'+
-    '<div class="hdr-sub">'+esc(name)+(phaseReeq?' · 4 semaines offertes':' · '+progB+' jours')+(BLOC>1?' · Bloc '+BLOC+'/4':'')+' <span id="sync-badge" style="font-size:11px"></span></div></div>'+
+    '<span class="hdr-title">'+((reeqOn&&today90>=14)||stabOn?'RÉÉQUILIBRAGE':progB<=14?'RESET 14 JOURS':progB<=42?'6 SEMAINES':'DISCIPLINE 90')+'</span><div class="bar bar-b"></div></div>'+
+    '<div class="hdr-sub">'+esc(name)+(stabOn?' · rééquilibrage offert':phaseReeq?' · 4 semaines offertes':' · '+progB+' jours')+(BLOC>1?' · Bloc '+BLOC+'/4':'')+' <span id="sync-badge" style="font-size:11px"></span></div></div>'+
     '<div style="padding:16px 14px 0">'+
     (state.thPick?'<div class="th-pick">'+[["bleu","Bleu","#12B5EA,#8A3FFF"],["rose","Rose","#EC4899,#A855F7"],["vert","Vert","#10B981,#0D9488"],["violet","Violet","#8B5CF6,#6366F1"]].map(function(o){
       var on=(__cc===o[0]);return '<button data-coul="'+o[0]+'" class="'+(on?'on':'')+'" style="'+(on?'background:linear-gradient(135deg,'+o[2]+')':'border-color:'+o[2].split(",")[0])+'">'+o[1]+'</button>';}).join("")+'</div>':'');
@@ -8548,6 +8603,16 @@ function viewCalendar(name,start){
       '<button id="add-prot-reminder" class="big-btn" style="background:var(--ok-d);box-shadow:0 4px 14px var(--ok-d)44;margin-bottom:0;padding:13px 0;font-size:14px">Activer mon rappel protéines →</button></div>';
   }
 
+  // ⚖️ 16/12 · Pesée de stabilisation : le tracker du programme est fermé,
+  // le client garde une pesée pour faire avancer sa montagne.
+  if(stabOn&&!IS_COACH){
+    var __ps=poidsStab(allData);
+    h+='<div class="card" style="margin-bottom:14px;padding:14px 15px;border:2px solid #16A34A">'+
+      '<div style="font-weight:900;font-size:13.5px;margin-bottom:3px">⚖️ Ma pesée de stabilisation</div>'+
+      '<div style="font-size:11.5px;color:var(--mute);margin-bottom:9px">'+(__ps?'Dernière pesée : <b>'+String(__ps.v).replace(".",",")+' kg</b> le '+isoVersFr(__ps.d):'Pèse-toi une fois par semaine, le matin à jeun.')+'</div>'+
+      '<div style="display:flex;gap:8px"><input id="stab-poids" type="number" step="0.1" inputmode="decimal" class="num-input" placeholder="ex: 78,5" style="flex:1;margin:0"/>'+
+      '<button id="stab-save" style="flex:0 0 auto;padding:0 16px;border:0;border-radius:12px;background:#16A34A;color:#fff;font-weight:900;font-size:13.5px">Enregistrer</button></div></div>';
+  }
   // GOAL CARD
   if(goal){
     var diff=curW!=null?Math.round((curW-goal.target)*10)/10:null;
@@ -8564,7 +8629,7 @@ function viewCalendar(name,start){
       (function(){
         try{var __PDg=poidsDepart(allData,start);if(__PDg)depG=__PDg.v;}catch(e){}
         // Rééquilibrage : le départ, c'est le poids de fin du Reset.
-        if(phaseReeq){for(var wr=13;wr>=0;wr--){if(allData[wr]&&allData[wr].poids){var __w=parseFloat(String(allData[wr].poids).replace(",","."));if(!isNaN(__w)){depG=__w;break;}}}}
+        if(SP&&SP.dep!=null)depG=SP.dep;
         if(depG==null)for(var w=0;w<=today90;w++){
           if(allData[w]&&allData[w].poids){depG=parseFloat(allData[w].poids);break;}
         }
@@ -8599,7 +8664,7 @@ function viewCalendar(name,start){
         '<div style="display:flex;align-items:flex-end;gap:6px">'+
         '<div style="flex:1 1 0;min-width:0">'+
         '<div style="font-weight:900;font-size:34px;line-height:.95;letter-spacing:-1.5px;color:#fff">'+(curW!=null?curW:'—')+'<span style="font-size:14px;opacity:.75;margin-left:1px">kg</span></div>'+
-        '<div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.7);margin-top:3px">'+poidsQuandHTML(allData,today90,poidsSeuil(progDays))+'</div></div>'+
+        '<div style="font-size:11px;font-weight:700;color:rgba(255,255,255,.7);margin-top:3px">'+(SP&&SP.quand?'pesée du '+isoVersFr(SP.quand):poidsQuandHTML(allData,today90,poidsSeuil(progDays)))+'</div></div>'+
         '<div style="flex:1 1 186px;max-width:196px;min-width:112px;text-align:center">'+svgMontagne(pcG,"#5DF2A0")+
         '<div style="font-weight:900;font-size:16px;color:#fff;margin-top:1px">'+pcG+'<span style="font-size:10px">% du chemin</span></div></div>'+
         '<div style="flex:1 1 0;min-width:0;text-align:right">'+
@@ -8626,7 +8691,7 @@ function viewCalendar(name,start){
             '<div style="position:absolute;right:6px;bottom:44px;font-size:96px;opacity:.16;line-height:1;pointer-events:none">'+TH.e+'</div>'+
             '<div style="position:relative">'+
             '<div style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.1);border:1.5px solid '+TH.c+'66;display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:11px">'+TH.e+'</div>'+
-            '<div style="font-size:10.5px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:'+TH.c+'">'+(reached?'✅ Récompense débloquée':(phaseReeq?'Ta récompense du rééquilibrage':shortProg?'Ta récompense':'Ta récompense du mois'))+'</div>'+
+            '<div style="font-size:10.5px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:'+TH.c+'">'+(reached?'✅ Récompense débloquée':(phaseReeq?'Ta récompense de la stabilisation':shortProg?'Ta récompense':'Ta récompense du mois'))+'</div>'+
             '<div style="font-weight:900;font-size:24px;color:#fff;line-height:1.15;margin-top:3px">'+esc(goal.reward||"À définir")+'</div>'+
             '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:7px">'+
             (reached
@@ -8669,12 +8734,12 @@ function viewCalendar(name,start){
     }
     h+='</div>';
   }else{
-    h+='<button id="goal-set" class="card" style="width:calc(100% - 28px);margin-bottom:18px;border:2px dashed #DDD;text-align:center;padding:16px;font-weight:800;font-size:14px;color:var(--mute);cursor:pointer">🎯 Définir mon objectif '+(phaseReeq?'rééquilibrage (28 jours)':shortProg?'('+progB+' jours)':'du mois '+month)+' →</button>';
+    h+='<button id="goal-set" class="card" style="width:calc(100% - 28px);margin-bottom:18px;border:2px dashed #DDD;text-align:center;padding:16px;font-weight:800;font-size:14px;color:var(--mute);cursor:pointer">🎯 Définir mon objectif '+(phaseReeq?'stabilisation ('+durAff+' jours)':shortProg?'('+progB+' jours)':'du mois '+month)+' →</button>';
   }
   if(state.showGoalForm){
     var g0=goal||{};
     h+='<div class="card" style="margin-bottom:18px;padding:18px 16px">'+
-      '<div style="font-weight:900;font-size:14px;margin-bottom:14px">🎯 Mon objectif — '+(phaseReeq?'fin du rééquilibrage':shortProg?'fin des '+progB+' jours':'fin du mois '+month)+'</div>'+
+      '<div style="font-weight:900;font-size:14px;margin-bottom:14px">🎯 Mon objectif — '+(phaseReeq?'stabilisation, fin du rééquilibrage':shortProg?'fin des '+progB+' jours':'fin du mois '+month)+'</div>'+
       '<div style="font-weight:800;font-size:11px;color:var(--mute);margin-bottom:6px">POIDS CIBLE (KG)</div>'+
       '<input id="goal-target" type="number" step="0.1" class="num-input" value="'+(g0.target||"")+'" placeholder="ex: 78" style="margin-bottom:12px"/>'+
       '<div style="font-weight:800;font-size:11px;color:var(--mute);margin-bottom:6px">🎁 MA RÉCOMPENSE SI JE RÉUSSIS</div>'+
@@ -17700,12 +17765,14 @@ function coachMontagneHTML(c,allData){
   var month=goalMois(allData,start,t90), phaseReeq=(month===4);
   var goal=getGoal(allData,month);
   var curW=latestWeight(allData,t90);
-  var objLib=phaseReeq?'Objectif rééquilibrage':(shortProg?'Objectif '+progB+' jours':'Objectif du mois '+month);
+  var SPc=phaseReeq?stabPoids(allData,start,t90):null;
+  if(SPc&&SPc.cur!=null)curW=SPc.cur;
+  var objLib=phaseReeq?'Objectif stabilisation':(shortProg?'Objectif '+progB+' jours':'Objectif du mois '+month);
   // Pas encore d'objectif ce mois-ci : on montre le dernier fixé, en le disant.
-  if(!goal){for(var gm=Math.min(month,4);gm>=1;gm--){var __g=getGoal(allData,gm);if(__g){goal=__g;objLib=(gm===4?'Objectif rééquilibrage':shortProg?'Objectif '+progB+' jours':'Objectif du mois '+gm)+' (dernier fixé)';break;}}}
+  if(!goal){for(var gm=Math.min(month,4);gm>=1;gm--){var __g=getGoal(allData,gm);if(__g){goal=__g;objLib=(gm===4?'Objectif stabilisation':shortProg?'Objectif '+progB+' jours':'Objectif du mois '+gm)+' (dernier fixé)';break;}}}
   var depG=null;
   try{var __PD=poidsDepart(allData,start);if(__PD)depG=__PD.v;}catch(e){}
-  if(phaseReeq){for(var wr=13;wr>=0;wr--){if(allData[wr]&&allData[wr].poids){var __w=parseFloat(String(allData[wr].poids).replace(",","."));if(!isNaN(__w)){depG=__w;break;}}}}
+  if(SPc&&SPc.dep!=null)depG=SPc.dep;
   if(depG==null)for(var w=0;w<=t90;w++){if(allData[w]&&allData[w].poids){depG=parseFloat(allData[w].poids);break;}}
   if(depG==null)depG=curW;
   var pcG=0, reached=false;
@@ -17841,7 +17908,7 @@ function viewCoachDetail(){
       (a5.reeqDem
         ?'<div style="font-size:12.5px;font-weight:800;color:#166534;margin-top:5px;line-height:1.5">📲 Demande reçue le '+isoVersFr(a5.reeqDem)+'. Appelle-la, fais le point, puis valide.</div>'
         :'<div style="font-size:12.5px;color:#14532D;margin-top:5px;line-height:1.5">⏳ Pas encore demandé : elle n\'a pas touché « Débloquer avec mon coach ». Tu peux l\'appeler et l\'offrir directement.</div>')+
-      (jf!=null?'<div style="font-size:12px;font-weight:900;color:'+(jf<=0?'#B91C1C':'#C2410C')+';margin-top:6px">'+(jf<0?'⛔ Accès coupé depuis le '+isoVersFr(fin):jf===0?'⚠️ Son accès se coupe ce soir ('+isoVersFr(fin)+')':'⏳ Son accès se coupe le '+isoVersFr(fin)+' (dans '+jf+' j)')+(fin!==a5.end?' · Reset fini le '+isoVersFr(a5.end)+', +'+RESET_GRACE+' j pour valider':'')+'</div>':'')+
+      (jf!=null?'<div style="font-size:12px;font-weight:900;color:'+(jf<=0?'#B91C1C':'#C2410C')+';margin-top:6px">'+(jf<0?'⛔ Accès coupé depuis le '+isoVersFr(fin):jf===0?'⚠️ Son accès se coupe ce soir ('+isoVersFr(fin)+')':'⏳ Son accès se coupe le '+isoVersFr(fin)+' (dans '+jf+' j)')+(fin!==a5.end?(bonusAuto(a5,stR)?' · Programme fini le '+isoVersFr(a5.end)+', +'+bonusAuto(a5,stR)+' j de rééquilibrage offerts':' · Reset fini le '+isoVersFr(a5.end)+', +'+RESET_GRACE+' j pour valider'):'')+'</div>':'')+
       '<button id="reeq-offrir" style="width:100%;margin-top:11px;padding:13px 0;border-radius:12px;border:0;background:#1E8A4C;color:#fff;font-weight:900;font-size:14px;font-family:inherit">🎁 Offrir le rééquilibrage 4 semaines</button>'+
     '</div>';
   })();}catch(e){}
@@ -17971,6 +18038,8 @@ function viewCoachDetail(){
     // ⏩ Décalage de fin exceptionnel : N jours ajoutés, le programme garde sa nature.
     '<button id="acc-decal" style="width:100%;font-size:11.5px;font-weight:800;padding:9px 0;margin-bottom:8px;border:1.5px solid '+(progDecal(allData)?"var(--brand2)":"#999")+';border-radius:10px;background:'+(progDecal(allData)?"#F3ECFF":"#fff")+';color:'+(progDecal(allData)?"var(--brand2)":"#555")+'">'+
       (progDecal(allData)?'⏩ Décalage de fin : +'+progDecal(allData)+' jour'+(progDecal(allData)>1?'s':'')+' · modifier':'⏩ Décalage de fin exceptionnel')+'</button>'+
+    '<button id="acc-bonus" style="width:100%;font-size:11.5px;font-weight:800;padding:9px 0;margin-bottom:8px;border:1.5px solid '+(progBonus(allData)?"#16A34A":"#999")+';border-radius:10px;background:'+(progBonus(allData)?"#EAF8EF":"#fff")+';color:'+(progBonus(allData)?"#16A34A":"#555")+'">'+
+      (progBonus(allData)?'🎁 Accès bonus : +'+progBonus(allData)+' jours après le programme · modifier':bonusAuto(acc2,lsGetStr("amcoach_start_"+c.slug)||c.start_date)?'🎁 Rééquilibrage offert : +'+bonusAuto(acc2,lsGetStr("amcoach_start_"+c.slug)||c.start_date)+' jours (auto) · modifier':'🎁 Accès bonus après le programme (rééquilibrage)')+'</button>'+
     '<div style="display:flex;gap:8px">'+
     '<button id="acc-end" style="flex:1;font-size:11px;font-weight:800;padding:9px 0;border:1.5px solid #999;border-radius:10px;background:#fff;color:#555">📅 Date de fin</button>'+
     '<button id="acc-inf" style="flex:1;font-size:11px;font-weight:800;padding:9px 0;border:1.5px solid #999;border-radius:10px;background:#fff;color:#555">♾️ Illimité</button>'+
@@ -22952,11 +23021,28 @@ function bindCoach(){
     if(isNaN(n)||n<0||n>21){feedback("Entre un nombre de jours entre 0 et 21","warn");return;}
     var base=progBase(st,all), e=new Date(st+"T12:00:00");
     if(progReeq(all))base=progLen(st,all);
-    e.setDate(e.getDate()+base-1+n);
+    e.setDate(e.getDate()+base-1+n+progBonus(all));
     acc.end=isoLocal(e);
     if(n)acc.decal=n;else delete acc.decal;
     saveAcc(acc);
     feedback(n?"⏩ Fin décalée de "+n+" jour"+(n>1?"s":"")+" : "+isoVersFr(acc.end):"Décalage annulé : fin le "+isoVersFr(acc.end),"ok");
+  });
+  var accBo=document.getElementById("acc-bonus");
+  if(accBo)accBo.addEventListener("click",function(){
+    var slug=state.coachDetail, all=lsGet("amcoach_"+slug,{}), acc=all[504]||{};
+    var st=lsGetStr("amcoach_start_"+slug)||"";
+    if(!st){(lsGet("amcoach_clients",[])||[]).forEach(function(c){if(c.slug===slug)st=c.start_date||"";});}
+    if(!st){feedback("Pas de date de départ pour ce client","warn");return;}
+    var rep=prompt("Accès bonus après le programme\n\nNombre de jours d'accès offerts après la fin du programme (0 pour retirer).\nLe programme, le diplôme et les stats ne changent pas.",String(progBonus(all)||bonusAuto(acc,st)||28));
+    if(rep===null)return;
+    var n=parseInt(String(rep).trim()||"0",10);
+    if(isNaN(n)||n<0||n>119){feedback("Entre un nombre de jours entre 0 et 119","warn");return;}
+    var base=progReeq(all)?progLen(st,all):progBase(st,all), e=new Date(st+"T12:00:00");
+    e.setDate(e.getDate()+base-1+progDecal(all)+n);
+    acc.end=isoLocal(e); acc.off=false;
+    acc.bonus=n;   // 0 = aucun bonus, ni manuel ni automatique
+    saveAcc(acc);
+    feedback(n?"🎁 Accès prolongé de "+n+" jours : jusqu'au "+isoVersFr(acc.end):"Bonus retiré : fin le "+isoVersFr(acc.end),"ok");
   });
   var accInf=document.getElementById("acc-inf");
   if(accInf)accInf.addEventListener("click",function(){
@@ -25384,6 +25470,16 @@ function bindMain(name,start){
   }
   var supClose=document.getElementById("sup-close");
   if(supClose)supClose.addEventListener("click",function(){state.showSupForm=false;render();});
+  var stS=document.getElementById("stab-save");
+  if(stS)stS.addEventListener("click",function(){
+    var v=parseFloat(String(document.getElementById("stab-poids").value).replace(",","."));
+    if(!(v>=30&&v<=300)){feedback("Entre ton poids en kg","warn");return;}
+    var cur=getAllData()[105]||{}, p=JSON.parse(JSON.stringify(cur.p||{}));
+    p[isoLocal()]=Math.round(v*10)/10;
+    saveDay(105,{p:p});
+    feedback("⚖️ Pesée enregistrée : "+String(Math.round(v*10)/10).replace(".",",")+" kg","ok");
+    render();
+  });
   var gsave=document.getElementById("goal-save");
   if(gsave)gsave.addEventListener("click",function(){
     var t=parseFloat(document.getElementById("goal-target").value);

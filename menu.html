@@ -242,7 +242,7 @@ var MENUS={
 };
 var MENU_DAYS=function(m){return m==="14jours"?14:(m==="6semaines"?42:28);};
 // Le rééquilibrage commence le lendemain du Reset : son jour 1 = jour 15.
-function menuDecalage(m){return m==="reequilibrage"?14:(m==="retour"?84:0);}
+function menuDecalage(m){return m==="reequilibrage"?(state.reeqDecal||14):(m==="retour"?84:0);}
 // 🔷 Les programmes courts (Reset 14 jours, 6 semaines) suivent le même
 // protocole ON / OFF : seul le calendrier change.
 function estCourt(m){return m==="14jours"||m==="6semaines";}
@@ -434,6 +434,9 @@ function checkAccess(cb){
       if(a.off||(fin&&today>fin)){state.accessDenied=true;}
       state.accEnd=a.end||"";
       state.accReeq=!!a.reeq;
+      state.accDecal=(parseInt(a.decal,10)>0&&parseInt(a.decal,10)<30)?parseInt(a.decal,10):0;
+      state.accBonus=(parseInt(a.bonus,10)>0&&parseInt(a.bonus,10)<120)?parseInt(a.bonus,10):0;
+      if(state.accBonus&&state.accEnd&&state.clientStart){var __n=Math.floor((new Date(state.accEnd)-new Date(state.clientStart))/86400000)+1-state.accDecal-state.accBonus;if(__n>0&&__n<=42)state.reeqDecal=__n+state.accDecal;}
     }
     state.accChecked=true;
     cb();
@@ -473,7 +476,12 @@ function dayGlobal(){
 function menuAuto(){
   if(state.accReeq)return dayGlobal()>=14?"reequilibrage":"14jours";
   if(state.accEnd&&state.clientStart){
-    var n=Math.floor((new Date(state.accEnd)-new Date(state.clientStart))/86400000)+1;
+    // 16/12 : décalage et accès bonus ne changent pas la nature du programme.
+    var n=Math.floor((new Date(state.accEnd)-new Date(state.clientStart))/86400000)+1-(state.accDecal||0)-(state.accBonus||0);
+    // 🎁 Accès bonus après un 14 jours ou un 6 semaines : le rééquilibrage
+    // s'ouvre le lendemain de la fin du programme.
+    if(state.accBonus&&n>0&&n<=42){var finP=n+(state.accDecal||0);state.reeqDecal=finP;
+      if(dayGlobal()>=finP)return "reequilibrage";}
     if(n>0&&n<=14)return "14jours";
     if(n>14&&n<=42)return "6semaines";
   }
@@ -1817,7 +1825,7 @@ function bindMain(){
 // en arrière-plan. Sans ce contrôle, la cliente voyait l'ancien menu jusqu'à
 // la réouverture suivante. On relit la page quelques secondes après
 // l'ouverture : si la version a changé, on recharge une seule fois.
-var MENU_VERSION="07/12 - Rééquilibrage par défaut dès le jour 85";
+var MENU_VERSION="16/12 - Rééquilibrage en accès bonus";
 (function(){
   function verifier(){
     try{
